@@ -14,12 +14,13 @@ Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag
 - Direct launch, R36S controls and button remapping.
 - Persistent saves/settings and shader caches in `sh3/state/`; diagnostics off by default.
 - Automatic compatibility repair for PC EXE variants retaining original game layout; no EXE hash whitelist.
+- Corrected diagonal screen drift during low-resolution fades.
 
 **Preview limits:** original FMVs are skipped; stutters and frame drops can occur. Full campaign testing remains in progress.
 
 ## Install and run
 
-Requires a **full [PortMaster](https://portmaster.games/installation.html) installation**.
+Requires a **full [PortMaster](https://portmaster.games/installation/installing-portmaster/) installation**.
 
 1. Extract `sh3-r36s-30fps.zip` into **`/roms2/ports/`**, placing `Silent Hill 3.sh` and `sh3/` directly there.
 2. Copy your PC `sh3.exe` and complete `data/` folder into **`/roms2/ports/sh3/gamedata/`**.
