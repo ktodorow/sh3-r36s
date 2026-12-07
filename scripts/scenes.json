@@ -1,4 +1,26 @@
 {
+  "menu-fade-320": {
+    "description": "Fresh title and difficulty confirmations: fixed image must fade without accumulating diagonal translation",
+    "seed": false,
+    "seconds": 24,
+    "fps_limit": 30,
+    "capture_every": 2,
+    "internal_resolution": "320x240",
+    "keys": "3:Return+0.2,8:Return+0.2,14:Return+0.2,20:Return+0.2",
+    "peek": "897E38,897E3C,72C780,72C784,72C788,72C78C",
+    "stages": [{"after_seconds": 2, "before_seconds": 24, "inspect": "Confirm image remains anchored during title/difficulty fades; compare identical 640x480 plan"}]
+  },
+  "menu-fade-640": {
+    "description": "Matched full-resolution title and difficulty fade control",
+    "seed": false,
+    "seconds": 24,
+    "fps_limit": 30,
+    "capture_every": 2,
+    "internal_resolution": "640x480",
+    "keys": "3:Return+0.2,8:Return+0.2,14:Return+0.2,20:Return+0.2",
+    "peek": "897E38,897E3C,72C780,72C784,72C788,72C78C",
+    "stages": [{"after_seconds": 2, "before_seconds": 24, "inspect": "Confirm image remains anchored during title/difficulty fades; compare identical 320x240 plan"}]
+  },
   "explore-route-320": {
     "description": "Isolated four-minute map exploration: longer walks, turns, dash and door/action attempts without a readied weapon; no capture, 320x240 internal / 640x480 output",
     "seed": true,

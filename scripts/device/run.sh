@@ -40,11 +40,30 @@ if [ "$ACTION" = inventory ]; then
     fi
     exit 0
 fi
-case "$ACTION" in preflight|runtime|gles|game) ;; *) echo 'Unknown action' >&2; exit 3 ;; esac
+case "$ACTION" in preflight|runtime|gles|game|release) ;; *) echo 'Unknown action' >&2; exit 3 ;; esac
 if [ ! -s "$PAYLOAD/reviewed-helpers.sha256" ] || \
     ! cmp -s "$PAYLOAD/reviewed-helpers.sha256" "$RUN_DIR/portmaster-files.sha256"; then
     echo 'Installed PortMaster helpers differ from reviewed inventory; refusing to source.' >&2
     exit 3
+fi
+if [ "$ACTION" = release ]; then
+    options=()
+    if [ -f "$PAYLOAD/virtual-target" ]; then options=(--virtual); fi
+    python3 "$PAYLOAD/scripts/device/release.py" install "$PORT_ROOT" "$RUN_ID" "$PAYLOAD/release.zip" "${options[@]}" || exit 3
+    if [ -f "$PAYLOAD/trial-game-data" ]; then
+        trial_data="$PAYLOAD/asset-upload"
+        if [ -s "$PAYLOAD/trial-game-data" ]; then
+            previous=$(cat "$PAYLOAD/trial-game-data")
+            [[ "$previous" =~ ^[A-Za-z0-9_-]+$ ]] || exit 3
+            trial_data="$PORT_ROOT/runs/$previous/payload/asset-upload"
+        fi
+        python3 "$PAYLOAD/scripts/device/release.py" smoke "$PORT_ROOT" "$RUN_ID" "$trial_data"
+        exit $?
+    elif [ -d "$PAYLOAD/asset-upload" ]; then
+        python3 "$PAYLOAD/scripts/device/release.py" assets "$PORT_ROOT" "$RUN_ID" "$PAYLOAD/asset-upload" || exit 3
+    fi
+    python3 "$PAYLOAD/scripts/device/release.py" smoke "$PORT_ROOT" "$RUN_ID"
+    exit $?
 fi
 MENU="$(dirname "$PORT_ROOT")/Silent Hill 3 Preflight.sh"
 if [ -e "$MENU" ] && ! grep -q '^# SH3 project preflight launcher;' "$MENU"; then

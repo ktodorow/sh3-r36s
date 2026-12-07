@@ -14,6 +14,76 @@ Personal play selects advertised CPU/GPU/DMC performance governors at unchanged
 stock limits, then restores prior policy on exit. Research entries retain their
 documented defaults.
 
+## Install existing player release and smoke-test
+
+After fresh inventory and helper review, install the player ZIP without clearing
+saves, settings, game assets or prior evidence:
+
+```sh
+python3 scripts/host/r36s.py release --release-package dist/release/sh3-r36s-30fps.zip --upload-game-data --virtual-target --reviewed-helpers r36s-dumps/sh3/<reviewed-inventory>
+```
+
+`--upload-game-data` copies the configured local owner's `sh3.exe` and `data/`
+through private staging, then moves them into an empty target `gamedata/`.
+Existing game data causes refusal; omit the flag for updates. Release files are
+validated before installation, and replaced files are backed up in the new run.
+`--virtual-target` removes handheld-only governor selection from the installed
+menu and adds a wrapper in the frontend's configured Ports directory when storage
+paths differ; use it only for the confirmed ARM64 VM. Software rendering in a VM cannot
+establish physical R36S graphics or performance acceptance.
+
+The saved device script launches the installed Ports entry with isolated player state,
+320×240 internal / 640×480 output, 30 FPS cap, scripted keys, sparse screenshots
+and a 120-second orderly-close deadline. Native exit status, dependency closure,
+frontend recovery and remaining processes are collected with existing archive
+workflow. Original local files and existing target saves remain untouched.
+
+Reference checks, 2026-12-07: current [PortMaster SDL2 templates](https://portmaster.games/contribute/porting/script-templates/)
+and [packaging guidance](https://portmaster.games/contribute/porting/packaging/)
+support separate launcher/port directory and owner-supplied data. [SH3 upstream](https://github.com/cutarev/sh3-nx)
+and [Cuphead](https://github.com/wild1walker/portmaster-cuphead) retain applicable
+SDL launch and data-separation patterns. Searches for SH3 llvmpipe reports and
+PortMaster UTM instructions found no matching SH3 acceptance evidence. The target
+inventory, installed helper source and resulting SH3 run determine compatibility.
+No reference code or shared firmware library is installed by this workflow.
+
+To test another owner's executable/data with the existing native release, select
+its directory through private `SH3_GAME_DIR`, then replace `--upload-game-data`
+with `--trial-game-data` in the release command. Files stay under the new run's
+`payload/asset-upload/`; the installed launcher receives that source through
+`SH3_DATA_DIR` and uses isolated saves. Existing `gamedata/` stays intact. No EXE
+hash whitelist applies to this player trial. A successful boot does not prove
+that arbitrary executable layouts or the full campaign are compatible. Evidence
+archives omit uploaded original assets; retain local source hashes separately.
+
+Repeat against previously uploaded trial files with `--trial-game-run <run-id>`
+instead of `--trial-game-data`. ID must name a prior run containing
+`payload/asset-upload/{sh3.exe,data}` on selected target. This reuses those files
+without another multi-gigabyte upload; it does not select SSH target. Smoke
+evidence records actual EXE SHA-256 and checks it again after exit.
+
+Player compatibility regression uses collected real launcher evidence:
+
+```sh
+SH3_EXE_COMPAT_EVIDENCE=r36s-dumps/sh3/<run-id> SH3_EXPECT_EXE_SHA256=<independent-source-sha256> python3 -m unittest tests.test_game_evidence.ExecutableCompatibilityEvidenceTests -v
+```
+
+Check captured scene visually too. Startup/scene/cleanup pass covers tested EXE
+and path only; it does not certify full campaign or physical-device performance.
+
+Dense confirm/fade comparison uses saved `menu-fade-320` and `menu-fade-640`
+plans with `game --scene <name> --runtime-package dist/runtime` and reviewed
+inventory. Each starts fresh for 24 seconds, capturing every second frame;
+actual short probe reaches publisher-logo confirmations. Output remains 640×480.
+Check image stays anchored during fade:
+
+```sh
+SH3_FADE_EVIDENCE=r36s-dumps/sh3/<run-id> python3 -m unittest tests.test_game_evidence.FadePositionEvidenceTests -v
+```
+
+This check covers captured transition, not every effect
+or hardware presentation. Captures add readback cost; do not use for FPS claims.
+
 ## Personal play preparation
 
 User-authorized SH3-only reset uses saved maintenance script; stdout/stderr/status

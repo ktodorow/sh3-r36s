@@ -19,6 +19,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 FILES = ["scripts/device/inventory.sh", "scripts/device/run.sh",
+         "scripts/device/release.py",
          "scripts/device/play-ready.py",
          "scripts/device/capacity.sh",
          "scripts/device/reclaim-payloads.py",
@@ -90,7 +91,12 @@ def main():
     from scenes import SCENES, scene_identity, seed_hashes
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["inventory", "preflight", "runtime", "gles", "game"])
+    parser.add_argument("action", choices=["inventory", "preflight", "runtime", "gles", "game", "release"])
+    parser.add_argument('--release-package', type=Path, help='Player ZIP to install without clearing saves')
+    parser.add_argument('--upload-game-data', action='store_true', help='Copy local owner data into an empty target gamedata folder')
+    parser.add_argument('--trial-game-data', action='store_true', help='Test local game files in run-owned storage; preserve installed data')
+    parser.add_argument('--trial-game-run', help='Reuse game files uploaded by a prior isolated trial run')
+    parser.add_argument('--virtual-target', action='store_true', help='Omit handheld governors from installed VM menu')
     parser.add_argument("--reviewed-helpers", type=Path,
                         help="Prior collected inventory directory whose helpers were reviewed")
     parser.add_argument("--hash-data", action="store_true", help="Record complete asset SHA-256 identities during preflight")
@@ -116,6 +122,13 @@ def main():
     parser.add_argument("--prime-program-cache", type=Path,
                         help="Prime missing player program cache from measured same-device cache; preserve existing state")
     args = parser.parse_args()
+    if bool(args.release_package) != (args.action == 'release') or (
+            (args.upload_game_data or args.trial_game_data or args.trial_game_run or args.virtual_target) and args.action != 'release'):
+        parser.error('release requires --release-package; upload/virtual options require release')
+    if sum(bool(x) for x in (args.upload_game_data, args.trial_game_data, args.trial_game_run)) > 1:
+        parser.error('Choose installed upload or isolated trial game data')
+    if args.trial_game_run and not re.fullmatch(r'[A-Za-z0-9_-]+', args.trial_game_run):
+        parser.error('Invalid prior trial run ID')
     if args.play_action and (args.action != 'inventory' or args.retry_collection or args.reclaim_payloads or
                             args.gpu_counter_probe or args.scene or
                             (args.runtime_package and args.play_action != 'install')):
@@ -227,7 +240,7 @@ def main():
     if not tcp.isdigit() or not 1 <= int(tcp) <= 65535:
         raise ValueError("Invalid R36S_SSH_PORT")
     review = None
-    if args.action in {"preflight", "runtime", "gles", "game"} or args.play_action == 'install':
+    if args.action in {"preflight", "runtime", "gles", "game", "release"} or args.play_action == 'install':
         if not args.reviewed_helpers:
             raise ValueError("Run inventory and review helpers before preflight")
         review = (args.reviewed_helpers / "device" / "portmaster-files.sha256").read_bytes()
@@ -418,6 +431,13 @@ def main():
                 (counters / 'SHA256SUMS').write_text(hashlib.sha256(counter_probe).hexdigest() + '  api-example\n')
             if review:
                 (payload / "reviewed-helpers.sha256").write_bytes(review)
+            if args.action == 'release':
+                shutil.copyfile(args.release_package, payload / 'release.zip')
+                save('release-package.sha256', hashlib.sha256((payload / 'release.zip').read_bytes()).hexdigest() + '\n')
+                if args.virtual_target:
+                    (payload / 'virtual-target').touch()
+                if args.trial_game_data or args.trial_game_run:
+                    (payload / 'trial-game-data').write_text(args.trial_game_run or '')
             if args.hash_data:
                 (payload / "hash-data").touch()
             if args.physical_controls:
@@ -454,10 +474,16 @@ def main():
                 if code == 0:
                     code = command("deploy", ["scp", *options, "-P", tcp, "-r", str(payload),
                                               host + ":" + remote + "/"], timeout=120)
+                if code == 0 and (args.upload_game_data or args.trial_game_data):
+                    upload = remote_payload + '/asset-upload'
+                    code = ssh('prepare-assets', 'mkdir ' + shlex.quote(upload))
+                    if code == 0:
+                        code = command('upload-assets', ['scp', *options, '-P', tcp, '-r',
+                            str(data_root / 'sh3.exe'), str(data_root / 'data'), host + ':' + upload + '/'], timeout=1200)
                 if code == 0:
                     script = shlex.join(["bash", remote_payload + "/scripts/device/run.sh",
                                          args.action, f"/roms2/ports/{port}", run_id, remote_payload])
-                    execution_limit = 600 if args.hash_data else 280 if args.action == "game" else 120
+                    execution_limit = 600 if args.hash_data else 280 if args.action in {"game", "release"} else 120
                     if scene:
                         execution_limit = scene["plan"]["seconds"] + 180
                     if args.physical_controls:
@@ -474,9 +500,9 @@ def main():
         else:
             statuses['collection-format'] = 'tar.gz-v1'
             statuses["collection"] = collect_archive('collect', '', out / 'device')
-        if args.action in {"preflight", "runtime", "gles", "game"}:
+        if args.action in {"preflight", "runtime", "gles", "game", "release"}:
             statuses["launcher-collection"] = collect_archive('collect-launcher', '-launch', out / 'launcher')
-        if args.action == "game":
+        if args.action in {"game", "release"}:
             statuses["service-collection"] = collect_archive('collect-service', '-launch-service', out / 'service')
         if scene:
             scene["source_preserved"] = not args.seed_session or seed_hashes(args.seed_session) == scene["seed_sha256"]

@@ -21,7 +21,7 @@ class BuildCliTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         for name in ["scripts/host/build.py", "scripts/host/r36s.py", "scripts/device/check-data.sh",
-                     "scripts/build/check-data.sh",
+                     "scripts/build/check-data.sh", "scripts/build/import-bindings.py", "tools/pe2xbe.py",
                      "scripts/required-data.txt", "scripts/build/Dockerfile", ".gitignore", "CMakeLists.txt"]:
             dest = self.root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ class BuildCliTests(unittest.TestCase):
             'add_executable(sh3 src/runtime/host.c)\n')
         shutil.copyfile(REPO / "scripts/build/native.sh", self.root / "scripts/build/native.sh")
         generator = self.root / "tools/regen.sh"
-        generator.parent.mkdir()
+        generator.parent.mkdir(exist_ok=True)
         generator.write_text('mkdir -p src/recomp/gen\nprintf "fixture\\n" > src/recomp/gen/input.txt\n')
         for name in ["README.md", "CREDITS.md", "third_party/xboxrecomp/LICENSE",
                      "ports/Silent Hill 3 Play.sh", "ports/Silent Hill 3 Game.sh",
@@ -146,7 +146,7 @@ class BuildCliTests(unittest.TestCase):
         # Keep production native build script; replace only external data generation.
         shutil.copyfile(REPO / "scripts/build/native.sh", self.root / "scripts/build/native.sh")
         generator = self.root / "tools/regen.sh"
-        generator.parent.mkdir()
+        generator.parent.mkdir(exist_ok=True)
         generator.write_text('mkdir -p src/recomp/gen\nprintf "fixture\\n" > src/recomp/gen/input.txt\n')
         (self.root / "scripts/build/shader-samples.py").write_text(
             'from pathlib import Path\nimport sys\np = Path(sys.argv[2])\n'

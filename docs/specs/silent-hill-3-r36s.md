@@ -18,6 +18,21 @@ build/runtime source plus player and developer guides. Owner also explicitly
 requested upload of existing uncommitted work. No implementation issue closure
 was requested by this repository/publication task.
 
+## Executable compatibility update — 2026-12-07
+
+Owner requests player support for different PC `sh3.exe` variants without an EXE
+hash whitelist. Extend compatible runtime layouts through structural import
+binding; preserve supplied executable and data. Build-time code generation still
+uses identified source profile, with source hash retained for reproducibility.
+This supersedes earlier restriction against accepting arbitrary player hashes;
+it does not promise arbitrary modified game code or address layouts will work.
+
+For this compatibility slice, acceptance remains installed launcher → rendered
+game scene → orderly return to frontend, checked with supplied alternative and
+original control using same native artifact. Record actual EXE hashes and source
+preservation. VM proves tested startup/scene/cleanup only; physical and campaign
+criteria remain unchanged. See [trial evidence](../../reports/alternate-executable-vm.md).
+
 ## Problem Statement
 
 Owner wants complete Silent Hill 3 on personal R36S running dArkOS, launched through PortMaster and playable with handheld controls. Existing Switch port shares ARM64 instruction family with R36S, but shared CPU architecture does not supply Linux runtime compatibility, supported graphics operations, enough memory, or required performance.
@@ -36,7 +51,7 @@ Full port includes complete campaign, original FMVs, real-time cutscenes, audio,
 
 | ID | Required outcome | Required evidence |
 | --- | --- | --- |
-| AC01 | Supported owner-supplied PC executable/data recognized; incomplete or wrong inputs produce useful failure instead of unexplained crash. | Matching executable size/hash and data inventory; launcher error cases. |
+| AC01 | Compatible owner-supplied PC executable/data accepted without player hash whitelist; missing inputs produce useful failure. | Recorded executable size/hash and data inventory; launcher error cases and real compatibility runs. |
 | AC02 | Native AArch64 Linux package runs on owner's recorded dArkOS environment with compatible dependencies and hardware GLES path. | Current device fingerprint, ELF/dependency checks, actual launch and renderer identity. |
 | AC03 | PortMaster launch, game session, orderly exit, and failure cleanup return control to frontend without leaving owned processes or mounts. | Cold/warm launch, runtime-failure and exit evidence; cleanup record. |
 | AC04 | Complete campaign can progress through all required areas, encounters, puzzles, real-time cutscenes, and ending paths without unresolved progression failures. | Campaign checklist tied to tested build and saves; crash/regression evidence for fixes. |

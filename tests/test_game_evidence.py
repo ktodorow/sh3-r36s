@@ -11,6 +11,74 @@ import unittest
 REPO = Path(__file__).resolve().parents[1]
 
 
+@unittest.skipUnless(os.environ.get('SH3_FADE_EVIDENCE'), 'requires real dense confirm/fade capture')
+class FadePositionEvidenceTests(unittest.TestCase):
+    def test_confirm_fades_logo_without_diagonal_translation(self):
+        run = REPO / os.environ['SH3_FADE_EVIDENCE']
+        log = (run / 'launcher/stderr.txt').read_text()
+        samples = []
+        for frame, ticks in re.findall(r'capture frame (\d+) ticks (\d+)', log):
+            if not 13500 <= int(ticks) <= 16100:
+                continue
+            data = (run / f'launcher/shots/frame{int(frame):05d}.ppm').read_bytes().split(b'\n', 3)
+            self.assertEqual(data[:3], [b'P6', b'640 480', b'255'])
+            points = []
+            for y in range(120, 250, 2):
+                for x in range(120, 500, 2):
+                    r, g, b = data[3][(y * 640 + x) * 3:(y * 640 + x) * 3 + 3]
+                    if r > 45 and r > g * 1.6 and r > b * 1.6:
+                        points.append((x, y))
+            self.assertGreater(len(points), 1000, 'expected publisher logo missing from replay')
+            samples.append((len(points), sum(x for x, _ in points) / len(points),
+                            sum(y for _, y in points) / len(points)))
+        self.assertGreater(len(samples), 20, 'fade not captured densely enough')
+        # A fade changes intensity. While logo remains substantially visible,
+        # its position must remain fixed; tolerate raster/threshold rounding.
+        count, x0, y0 = samples[0]
+        visible = [(x, y) for n, x, y in samples if n >= count * 0.92]
+        self.assertGreater(len(visible), 20)
+        drift = max(max(abs(x - x0), abs(y - y0)) for x, y in visible)
+        self.assertLessEqual(drift, 4, f'confirm fade translates image by {drift:.1f}px')
+        # Replay must also progress from white logo to detailed dark warning
+        # screen; disabling the transition must not satisfy this regression.
+        advanced = False
+        for frame, ticks in re.findall(r'capture frame (\d+) ticks (\d+)', log):
+            if int(ticks) < 18000:
+                continue
+            pixels = (run / f'launcher/shots/frame{int(frame):05d}.ppm').read_bytes().split(b'\n', 3)[3]
+            if sum(pixels) / len(pixels) < 80 and len(set(pixels)) > 32:
+                advanced = True
+                break
+        self.assertTrue(advanced, 'confirm did not progress beyond white logo')
+
+
+@unittest.skipUnless(os.environ.get('SH3_EXE_COMPAT_EVIDENCE') and os.environ.get('SH3_EXPECT_EXE_SHA256'),
+                     'requires real executable compatibility run and independently recorded source hash')
+class ExecutableCompatibilityEvidenceTests(unittest.TestCase):
+    def test_selected_executable_renders_and_returns_to_frontend_unchanged(self):
+        run = REPO / os.environ['SH3_EXE_COMPAT_EVIDENCE']
+        result = json.loads((run / 'device/smoke-result.json').read_text())
+        self.assertEqual(result['exe_sha256'], os.environ['SH3_EXPECT_EXE_SHA256'])
+        self.assertEqual(result['native_exit'], '0')
+        self.assertEqual(result['launcher_exit'], 0)
+        self.assertTrue(result['exe_preserved'])
+        self.assertTrue(result['frontend_restored'])
+        self.assertFalse(result['game_process_left'])
+        status = json.loads((run / 'status.json').read_text())
+        for stage in ('execution', 'collection', 'launcher-collection', 'service-collection'):
+            self.assertEqual(status[stage], 0, stage)
+        logs = (run / 'launcher/stderr.txt').read_text()
+        self.assertNotIn('FATAL', logs)
+        self.assertIn('output: requested 640x480 drawable 640x480', logs)
+        self.assertIn('CreateDevice 640x480', logs)
+        captures = sorted((run / 'launcher/shots').glob('frame*.ppm'))
+        self.assertTrue(captures, 'no rendered frame collected')
+        header = captures[-1].read_bytes().split(b'\n', 3)
+        self.assertEqual(header[:3], [b'P6', b'640 480', b'255'])
+        self.assertEqual(len(header[3]), 640 * 480 * 3)
+        self.assertGreater(len(set(header[3])), 32, 'captured frame lacks scene detail')
+
+
 @unittest.skipUnless(os.environ.get("SH3_CHECKPOINT_EVIDENCE"), "requires actual checkpoint replay")
 class CheckpointGameEvidenceTests(unittest.TestCase):
     def test_playable_checkpoint_has_capture_before_scripted_movement(self):

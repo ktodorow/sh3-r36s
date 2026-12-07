@@ -8,17 +8,19 @@ Native port of the PC version of **Silent Hill 3** for R36S.
 
 ## Current release and features
 
-Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.0-r36s-30fps): **`sh3-r36s-30fps.zip`**.
+Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.1-r36s-30fps): **`sh3-r36s-30fps.zip`**.
 
 - **30 FPS cap**, **320×240 internal → 640×480 output**, 4:3.
 - Direct launch, R36S controls and button remapping.
 - Persistent saves/settings and shader caches in `sh3/state/`; diagnostics off by default.
+- Automatic compatibility repair for PC EXE variants retaining original game layout; no EXE hash whitelist.
+- Corrected diagonal screen drift during low-resolution fades.
 
 **Preview limits:** original FMVs are skipped; stutters and frame drops can occur. Full campaign testing remains in progress.
 
 ## Install and run
 
-Requires a **full [PortMaster](https://portmaster.games/installation.html) installation**.
+Requires a **full [PortMaster](https://portmaster.games/installation/installing-portmaster/) installation**.
 
 1. Extract `sh3-r36s-30fps.zip` into **`/roms2/ports/`**, placing `Silent Hill 3.sh` and `sh3/` directly there.
 2. Copy your PC `sh3.exe` and complete `data/` folder into **`/roms2/ports/sh3/gamedata/`**.
@@ -55,6 +57,11 @@ Remap in **Options → Button Config**.
 Build your own port using your own supported PC `sh3.exe`: [Docker build guide](https://github.com/ktodorow/sh3-r36s/blob/dev/DEVELOPING.md).
 
 This release was built from `sh3.exe` SHA-1 **`d851669ef609b3164e3581aa8dcfbfaec866cb79`**; this identifies the executable I used.
+
+Original and alternate PC executables passed startup and scene checks with same
+native player in ARM64 VM. Other game-code or address-layout changes may require
+separate support. Full campaign and physical-device validation of this patch
+remain open.
 
 - **[dev](https://github.com/ktodorow/sh3-r36s/tree/dev):** build and runtime files.
 - **[research](https://github.com/ktodorow/sh3-r36s/tree/research):** reports, research, tests and device tools.

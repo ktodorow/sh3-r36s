@@ -25,6 +25,7 @@ else
     find src/recomp/gen -type f -print0 | sort -z | xargs -0 sha256sum > build/generated.sha256
     printf '%s\n' "$SH3_GENERATION_KEY" > build/generation-key.txt
 fi
+"$SH3_PYTHON" scripts/build/import-bindings.py "$SH3_EXE" build/arm64/generated/compiled_imports.h
 samples=OFF
 case "${SH3_DIAGNOSTIC_SAMPLES:-1}" in
     0) ;;

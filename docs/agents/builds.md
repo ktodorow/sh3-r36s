@@ -110,6 +110,14 @@ game-derived diagnostic samples, validates original input using
 `scripts/build/check-data.sh`, and creates `dist/release/sh3-r36s-30fps.zip` plus
 `SHA256SUMS` after successful native build. Package uses explicit file allowlist;
 never archive local installation, generated headers, saves, shader caches or
-private build evidence. Runtime input marker binds launcher validation to
-selected executable profile. Research builds without `--release` retain private
+private build evidence. Runtime input marker records code-generation source;
+player preflight checks presence of executable/assets without a hash whitelist.
+Research builds without `--release` retain private
 samples for existing hardware diagnostics; never publish those binaries.
+
+Native build generates `build/arm64/generated/compiled_imports.h` from selected
+code-generation EXE through `scripts/build/import-bindings.py`. Metadata contains
+original import slots, unbound values and API names. Loader can bind retained
+original imports when supplied EXE relocates its active import directory. It
+requires matching slot contents and retained names before restoring bindings;
+this does not translate changed game code or certify other memory layouts.

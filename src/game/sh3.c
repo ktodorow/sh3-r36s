@@ -100,6 +100,37 @@ void sub_00416AE0(void) { ARG(0) = rt_res_w; ARG(1) = rt_res_h; sub_00416AE0_gen
 extern void sub_00416B70_gen(void);
 void sub_00416B70(void) { ARG(0) = rt_res_w; ARG(1) = rt_res_h; sub_00416B70_gen(); }  /* set 2D size (w, h) */
 
+/* Frame-blend feedback must sample the same texel on every fade frame. D3D's
+ * pixel centres are integers: align both edges at -0.5, including the static
+ * near edges. Otherwise the 320x240 path accumulates a diagonal half-texel
+ * translation. Byte-patch caves replace two fst/fstp pairs, consuming two x87
+ * values apiece; texture coordinates, blend state and fade timing stay native.
+ * See ThirteenAG/WidescreenFixesPack PixelationFix (25d38664), 0x41C0D6/F4. */
+void sub_00401ED1(void) {
+    float right = (float)rt_fpop() - 0.5f;
+    rt_fpop();
+    MEMF(0x6B0BC0) = MEMF(0x6B0B60) = MEMF(0x6B0BE0) = MEMF(0x6B0B90) = right;
+    MEMF(0x6B0BD0) = MEMF(0x6B0BF0) = MEMF(0x6B0B78) = MEMF(0x6B0BA8) = -0.5f;
+    g_esp += 4;
+}
+void sub_00401ED9(void) {
+    float bottom = (float)rt_fpop() - 0.5f;
+    rt_fpop();
+    MEMF(0x6B0BE4) = MEMF(0x6B0B94) = MEMF(0x6B0BF4) = MEMF(0x6B0BAC) = bottom;
+    MEMF(0x6B0BC4) = MEMF(0x6B0BD4) = MEMF(0x6B0B64) = MEMF(0x6B0B7C) = -0.5f;
+    g_esp += 4;
+}
+/* Final image copy participates in feedback too. Original code carries float
+ * width bits in EDX/EAX and one height on x87; preserve those register values. */
+void sub_00401EC8(void) {
+    union { uint32_t bits; float value; } width = { .bits = g_edx };
+    float right = width.value - 0.5f, bottom = (float)rt_fpop() - 0.5f;
+    MEMF(0x6B12D0) = MEMF(0x6B1300) = right;
+    MEMF(0x6B1304) = MEMF(0x6B131C) = bottom;
+    MEMF(0x6B12D4) = MEMF(0x6B12E8) = MEMF(0x6B12EC) = MEMF(0x6B1318) = -0.5f;
+    g_esp += 4;
+}
+
 /* The camera's projection scales, returned in ST(0): horizontal (0x43AB80) and vertical (0x43ABC0). Gameplay
  * widens the view (hor+); a cutscene (0x81FAB5) keeps its 4:3 width and loses some height instead. The
  * picked-up item and the mouse cursor (calls returning to 0x599C29, 0x4DDB98) keep the 4:3 width. */

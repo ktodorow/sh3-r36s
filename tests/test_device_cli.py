@@ -86,6 +86,66 @@ sys.exit(42)
                                      "GIT_WORK_TREE": str(self.root), "GIT_OPTIONAL_LOCKS": "0"},
                                 capture_output=True, text=True, timeout=20)
 
+    def test_release_upload_freezes_package_and_collects_failed_deployment(self):
+        archive = self.root / 'player-release.zip'
+        archive.write_bytes(b'validated player package')
+        result = self.run_workflow('--release-package', str(archive), '--virtual-target', action='release')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        self.assertEqual(deployed['release.zip'], hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertIn('virtual-target', deployed)
+        self.assertEqual(len((self.root / 'collection-attempts.txt').read_text().splitlines()), 3)
+
+    def test_release_trial_uploads_selected_source_without_installing_it_as_player_data(self):
+        alternate = self.root / 'alternate source'
+        (alternate / 'data').mkdir(parents=True)
+        (alternate / 'data/example.arc').write_bytes(b'alternate asset')
+        (alternate / 'sh3.exe').write_bytes(b'alternate executable')
+        (self.root / '.env').write_text('R36S_PORT=sh3\nR36S_HOST=fixture.invalid\nSH3_GAME_DIR=' +
+                                       shlex.quote(str(alternate)) + '\n')
+        archive = self.root / 'player-release.zip'
+        archive.write_bytes(b'player package')
+        (self.root / 'bin/scp').write_text('''#!/usr/bin/env python3
+import json, os, pathlib, sys
+root = pathlib.Path(os.environ['FIXTURE_ROOT'])
+source = pathlib.Path(sys.argv[-2])
+if source.is_dir() and source.name == 'payload':
+    (root / 'trial-payload.json').write_text(json.dumps(sorted(str(p.relative_to(source)) for p in source.rglob('*') if p.is_file())))
+    sys.exit(0)
+if source.is_dir() and source.name == 'data':
+    (root / 'trial-upload.json').write_text(json.dumps([pathlib.Path(sys.argv[-3]).read_text(), (source / 'example.arc').read_text(), sys.argv[-1].endswith('/payload/asset-upload/')]))
+sys.exit(42)
+''')
+        result = self.run_workflow('--release-package', str(archive), '--virtual-target',
+                                   '--trial-game-data', action='release')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(json.loads((self.root / 'trial-upload.json').read_text()),
+                         ['alternate executable', 'alternate asset', True])
+        self.assertIn('trial-game-data', json.loads((self.root / 'trial-payload.json').read_text()))
+        self.assertEqual((alternate / 'sh3.exe').read_bytes(), b'alternate executable')
+
+    def test_release_trial_can_reuse_prior_uploaded_data_without_uploading_again(self):
+        archive = self.root / 'player-release.zip'
+        archive.write_bytes(b'player package')
+        previous = '20261207T143109772962Z-58407b'
+        (self.root / 'bin/scp').write_text('''#!/usr/bin/env python3
+import os, pathlib, sys
+root = pathlib.Path(os.environ['FIXTURE_ROOT'])
+source = pathlib.Path(sys.argv[-2])
+if source.is_dir() and source.name == 'payload':
+    (root / 'selected-trial.txt').write_bytes((source / 'trial-game-data').read_bytes())
+else:
+    with (root / 'non-payload-transfers.txt').open('a') as out: out.write(str(source) + '\\n')
+sys.exit(42)
+''')
+        result = self.run_workflow('--release-package', str(archive), '--virtual-target',
+                                   '--trial-game-run', previous, action='release')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual((self.root / 'selected-trial.txt').read_text().strip(), previous)
+        transfers = (self.root / 'non-payload-transfers.txt').read_text()
+        self.assertNotIn('/data', transfers)
+        self.assertNotIn('sh3.exe', transfers)
+
     def test_play_inspection_streams_owned_cleanup_inventory_without_device_writes(self):
         device = self.root / 'device/ports/sh3'
         for relative, contents in {'gamedata/sh3.exe': b'owner game',

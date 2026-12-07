@@ -11,6 +11,9 @@ BASE = 0x400000
 ZERO = 0x68A868        # a 0.0f constant in .rdata
 V_BORDER = 0x0EC00000  # sh3.c game_init: the cutscene borders' half height, 0 on a wide screen
 CAVE_HEALTH = 0x401ED8  # nop padding after a ret; sh3.c defines sub_00401ED8
+CAVE_BLEND_X = 0x401ED1
+CAVE_BLEND_Y = 0x401ED9
+CAVE_PRESENT = 0x401EC8
 
 
 def p32(v):
@@ -29,6 +32,15 @@ PATCHES = [
     (0x5DAFE6, p32(0x100), p32(0x400), 'inventory background width'),
     (0x5DAFEB, p32(-0x100), p32(-0x400), 'inventory background width'),
     (CAVE_HEALTH, b'\x90', b'\xC3', 'cave: health indicator position'),
+    (CAVE_BLEND_X, b'\x90', b'\xC3', 'cave: frame blend horizontal alignment'),
+    (CAVE_BLEND_Y, b'\x90', b'\xC3', 'cave: frame blend vertical alignment'),
+    (CAVE_PRESENT, b'\x90', b'\xC3', 'cave: final image pixel alignment'),
+    (0x41C0D6, bytes.fromhex('d915c00b6b00d91d600b6b00d915e00b6b00d91d900b6b00'),
+     call(0x41C0D6, CAVE_BLEND_X) + b'\x90' * 19, 'frame blend horizontal alignment'),
+    (0x41C0F4, bytes.fromhex('d915e40b6b00d91d940b6b00d915f40b6b00d91dac0b6b00'),
+     call(0x41C0F4, CAVE_BLEND_Y) + b'\x90' * 19, 'frame blend vertical alignment'),
+    (0x426121, bytes.fromhex('891500136b00a3d0126b00d9151c136b00d91d04136b00'),
+     call(0x426121, CAVE_PRESENT) + b'\x90' * 18, 'final image pixel alignment'),
     (0x5F1D15, bytes.fromhex('d959e8d9c0'), call(0x5F1D15, CAVE_HEALTH), 'health indicator position'),
     (0x5E82FD, b'\x6a\x00', b'\x6a\x01', 'pause menu box: alpha blending on'),
     (0x5E8390, p32(0xFF000000), p32(0x00000000), 'pause menu box: fully transparent'),
