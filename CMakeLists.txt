@@ -9,9 +9,8 @@ file(GLOB GEN CONFIGURE_DEPENDS src/recomp/gen/*.c)
 file(GLOB RT CONFIGURE_DEPENDS src/runtime/*.c src/win32/*.c src/d3d8/*.c src/game/*.c)
 
 add_executable(sh3 ${GEN} ${RT})
-target_include_directories(sh3 PRIVATE src/recomp/gen)
+target_include_directories(sh3 PRIVATE src/recomp/gen ${CMAKE_BINARY_DIR}/generated)
 if(SH3_GLES_SAMPLES)
-  target_include_directories(sh3 PRIVATE ${CMAKE_BINARY_DIR}/generated)
   target_compile_definitions(sh3 PRIVATE SH3_GLES_SAMPLES=1)
 endif()
 # Lifted code relies on wrapping arithmetic and type punning through guest memory.

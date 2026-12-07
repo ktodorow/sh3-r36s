@@ -32,6 +32,12 @@ Launcher accepts any nonempty `sh3.exe`, with no hash or fixed-size check.
 Building from another executable still requires compatible code and patch
 addresses; generated code and binary must match the selected input.
 
+Runtime also binds retained original import slots from build-generated metadata
+when supplied EXE moves its active import table. Repair uses slot values and API
+names, without an EXE hash switch. It leaves already bound imports untouched.
+This supports compatible variants; changed game code/globals or encrypted
+embedded tables can still require separate compatibility work.
+
 ## Build with Docker
 
 Recommended build command:
@@ -63,6 +69,8 @@ parallel compiler jobs (default 2).
 
 Pipeline validates input/data, patches an ignored working copy, translates x86
 to C using vendored xboxrecomp, and compiles native AArch64 runtime with SDL2.
+`scripts/build/import-bindings.py` records compile-source imports in ignored
+`build/arm64/generated/compiled_imports.h` for runtime compatibility binding.
 Desktop GL comparison backend remains alongside handheld GLES backend. Original
 executable is preserved. `--release` disables embedding private game-derived
 shader/geometry diagnostic samples; keep it for anything distributed publicly.

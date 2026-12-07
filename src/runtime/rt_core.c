@@ -389,6 +389,30 @@ static recomp_func_t find_bridge(const char *name) {
     return NULL;
 }
 
+#include "compiled_imports.h"
+
+/* A wrapper can relocate the PE import directory while retaining the original
+ * game's IAT. Native code still calls those original slots. Restore only slots
+ * whose unbound value and retained import name match the code-generation input.
+ * Already bound slots and changed layouts are left alone. */
+static unsigned restore_compiled_imports(uint32_t base) {
+    unsigned restored = 0;
+    for (size_t i = 0; i < sizeof compiled_imports / sizeof *compiled_imports; i++) {
+        uint32_t slot = compiled_imports[i].slot, lookup = compiled_imports[i].lookup;
+        const char *name = compiled_imports[i].name;
+        if (slot < image_lo || (uint64_t)slot + 4 > image_hi || MEM32(slot) != lookup) continue;
+        if (!(lookup & 0x80000000u)) {
+            uint64_t address = (uint64_t)base + lookup + 2;
+            size_t length = strlen(name) + 1;
+            if (address < image_lo || address + length > image_hi ||
+                    memcmp(GPTR((uint32_t)address), name, length)) continue;
+        }
+        MEM32(slot) = rt_host_fn(name, find_bridge(name));
+        restored++;
+    }
+    return restored;
+}
+
 static uint32_t load_exe(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) rt_fatal("cannot open %s/%s", rt_game_dir, path);
@@ -430,6 +454,8 @@ static uint32_t load_exe(const char *path) {
         }
     }
     rt_log("loaded %s: entry %08X, %u imports without a bridge", path, entry, missing);
+    unsigned restored = restore_compiled_imports(base);
+    if (restored) rt_log("restored %u compiled import slots from retained import names", restored);
     return entry;
 }
 
