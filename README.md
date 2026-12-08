@@ -30,6 +30,20 @@ Transfer through the SD card or an FTP server. For FTP setup, see the [R36S Hand
 
 Keep `sh3/gamedata/` and `sh3/state/` when updating. Exit with **Select+Start** before powering off.
 
+## Launch troubleshooting
+
+If v0.1.1 returns to EmulationStation after a few seconds with
+`Governor diagnostic failed: unverified frequency limits`, edit installed
+`Silent Hill 3.sh`: change `SH3_PERFORMANCE_GOVERNORS=cpu,gpu,dmc` to
+`SH3_PERFORMANCE_GOVERNORS=cpu,dmc`. If another domain fails, use
+`SH3_PERFORMANCE_GOVERNORS=` to disable port governor tuning entirely.
+
+Updated source launcher lets failed optional tuning warn and continue with firmware
+governors after successful rollback. Warning appears through PortMaster when
+available; `sh3/last-governor-warning.txt` retains reason even with diagnostics off.
+Pending governor recovery still blocks launch. Existing v0.1.1 ZIP does not include
+this source fix.
+
 ## Controls
 
 Physical R36S labels: A right, B below, X above, Y left.

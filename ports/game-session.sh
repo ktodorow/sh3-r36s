@@ -48,9 +48,26 @@ if [ "${SH3_DIAGNOSTICS:-1}" = 1 ]; then
     systemctl show emulationstation.service -p ActiveState -p MainPID > "$SERVICE_DIR/frontend-game.txt"
 fi
 if [ -n "${SH3_PERFORMANCE_GOVERNORS:-}" ]; then
-    "${privilege[@]}" env "SH3_DIAGNOSTICS=${SH3_DIAGNOSTICS:-1}" \
+    if ! "${privilege[@]}" env "SH3_DIAGNOSTICS=${SH3_DIAGNOSTICS:-1}" \
         python3 "$PORT_ROOT/preflight/ports/performance-governors.py" begin \
-        "$PORT_ROOT" "$RUN_ID" "$SH3_PERFORMANCE_GOVERNORS" "${SH3_SYSFS_ROOT:-/sys}" || exit 3
+        "$PORT_ROOT" "$RUN_ID" "$SH3_PERFORMANCE_GOVERNORS" "${SH3_SYSFS_ROOT:-/sys}" \
+        2> "$SERVICE_DIR/governor-error.txt"; then
+        cat "$SERVICE_DIR/governor-error.txt" >&2
+        # Failed validation writes nothing; failed apply rolls back before returning.
+        # Keep recovery conflicts fatal rather than run with unverified owned changes.
+        if [ -e "$PORT_ROOT/.performance-policy-owner.json" ]; then
+            echo 'Governor recovery pending; game not started.' >&2
+            exit 3
+        fi
+        export SH3_GOVERNOR_WARNING='Performance tuning unavailable; continuing with firmware governors. Performance may be lower. See sh3/last-governor-warning.txt.'
+        printf 'Warning: %s\n' "$SH3_GOVERNOR_WARNING" >&2
+        # Retain this exceptional failure even when ordinary play disables run logs.
+        {
+            date -u '+%Y-%m-%dT%H:%M:%SZ'
+            printf '%s\n' "$SH3_GOVERNOR_WARNING"
+            cat "$SERVICE_DIR/governor-error.txt"
+        } > "$PORT_ROOT/last-governor-warning.txt" || true
+    fi
 fi
 if [ "${SH3_MONITOR:-0}" = 1 ]; then
     bash "$PORT_ROOT/preflight/scripts/device/monitor-game.sh" "$SERVICE_DIR" &
