@@ -56,6 +56,9 @@ main() {
         echo 'PortMaster controls failed; data validation not attempted.' >&2
         exit 3
     fi
+    if [ -n "${SH3_GOVERNOR_WARNING:-}" ] && declare -F pm_message >/dev/null; then
+        pm_message "$SH3_GOVERNOR_WARNING" || true
+    fi
     if [ "${SH3_MODE:-preflight}" = runtime-diagnostics ] || [ "${SH3_MODE:-}" = gles-diagnostics ]; then
         if [ ! -x "$PORT_ROOT/runtime/sh3" ]; then
             echo 'Native runtime missing; install Docker-built ARM64 diagnostics package.' >&2

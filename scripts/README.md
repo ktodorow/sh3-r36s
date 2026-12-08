@@ -595,11 +595,14 @@ Only advertised `performance` governors are selected, after every selected domai
 passes current-cap/available-frequency checks against observed R36S maxima
 1512MHz CPU,520MHz GPU,786MHz DMC. No numeric limit, OPP, voltage, permissions,
 thermal control or persistent firmware setting changes. Governors affect device
-while diagnostic runs; this is opt-in measurement, not default player preset.
+while game runs. Public play entry also requests `cpu,gpu,dmc`; unsupported
+tuning falls back to firmware policies, with possible lower performance.
 
 Port-owned locked journal records run/boot identity, exact prior governors and
 unchanged limits before each write. Readback failure rolls back partial changes;
-unsupported domain fails before all writes/game start. Session exit and independent
+unsupported domain skips all tuning before game start. Failed tuning continues
+only when no recovery journal remains; failed rollback or foreign ownership still
+blocks game. Session exit and independent
 privileged service recovery restore owned policies before frontend restart.
 `service/power-applied.json`, `power-restore.json` and optional `power-error.json`
 preserve status separately from game exit. Foreign journal, reboot, changed limit
@@ -607,6 +610,11 @@ or external governor writer produces explicit conflict and preserves that state
 for review; it never repeatedly forces policy. Power loss can interrupt restoration,
 so stale recovery is rejected after reboot. Five-second monitor records actual
 frequencies/governors throughout; governor name alone does not prove full clocks.
+Do not treat fallback runs as successful selected-policy measurements: inspect
+power reports and `service/governor-error.txt`. Safe fallback emits PortMaster
+warning when helper exists and retains timestamp/reason in
+`sh3/last-governor-warning.txt`, including quiet play with diagnostics disabled.
+This file records latest tuning failure and can remain after later successful play.
 
 ```sh
 python3 scripts/host/r36s.py game --scene performance-route-640 --seed-session <immutable-collected-session> --performance-governors cpu,gpu,dmc --reviewed-helpers r36s-dumps/sh3/<reviewed-inventory>

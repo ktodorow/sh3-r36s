@@ -167,27 +167,41 @@ exit 7
         self.assertFalse((self.port / '.performance-policy-owner.json').exists())
         self.assertFalse((self.port / 'runs/service-fixture-service/power-applied.json').exists())
 
-    def test_unsupported_domain_rejects_all_changes_and_returns_frontend_before_game(self):
+    def test_unverified_gpu_frequencies_warn_and_launch_with_unchanged_policies(self):
+        sysfs, entries = self.power_fixture()
+        (entries[1][0].parent / 'available_frequencies').write_text('400000000 520000000 600000000\n')
+        original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
+        with patch.dict(os.environ, {'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc', 'SH3_SYSFS_ROOT': str(sysfs)}):
+            result = self.launch_menu()
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
+        self.assertEqual({p: p.read_bytes() for p in original}, original)
+        self.assertEqual(self.state.read_text(), 'active')
+        self.assertIn('continuing with firmware governors', result.stderr)
+        self.assertIn('unverified frequency limits', result.stderr)
+        self.assertFalse((self.port / '.performance-policy-owner.json').exists())
+
+    def test_unsupported_domain_skips_all_changes_and_launches_game(self):
         sysfs, entries = self.power_fixture()
         (entries[-1][0].parent / 'available_governors').write_text('dmc_ondemand\n')
         original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
         with patch.dict(os.environ, {'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc', 'SH3_SYSFS_ROOT': str(sysfs)}):
             result = self.launch_menu()
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
-        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'start'])
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
         self.assertEqual({p: p.read_bytes() for p in original}, original)
         self.assertEqual(self.state.read_text(), 'active')
 
     @unittest.skipIf(os.geteuid() == 0, 'read-only sysfs fixture needs unprivileged Docker user')
-    def test_partial_policy_write_failure_rolls_back_prior_domain_before_frontend(self):
+    def test_partial_policy_write_failure_rolls_back_prior_domain_before_game(self):
         sysfs, entries = self.power_fixture()
         original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
         entries[1][0].chmod(0o444)
         with patch.dict(os.environ, {'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc', 'SH3_SYSFS_ROOT': str(sysfs)}):
             result = self.launch_menu()
-        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
         self.assertEqual({p: p.read_bytes() for p in original}, original)
-        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'start'])
+        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
         report = json.loads((self.port / 'runs/service-fixture-service/power-restore.json').read_text())
         self.assertEqual(report['status'], 'restored')
         self.assertFalse((self.port / '.performance-policy-owner.json').exists())
@@ -269,6 +283,30 @@ exit 7
         self.assertEqual(self.state.read_text(), "active")
         request = json.loads((self.root / "unit-request.json").read_text())
         self.assertFalse(any(arg.startswith("--property=RuntimeMaxSec=") for arg in request))
+
+    def test_quiet_play_reports_optional_tuning_failure_and_still_starts_game(self):
+        source = REPO / 'ports/Silent Hill 3 Play.sh'
+        self.menu = self.root / source.name
+        shutil.copyfile(source, self.menu)
+        sysfs, entries = self.power_fixture()
+        (entries[1][0].parent / 'max_freq').write_text('0\n')
+        original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
+        control = self.pm / 'control.txt'
+        message = self.root / 'player-warning.txt'
+        control.write_text(control.read_text() +
+                           f'pm_message() {{ printf "%s\\n" "$1" > "{message}"; }}\n')
+        with patch.dict(os.environ, {'SH3_SYSFS_ROOT': str(sysfs)}):
+            result = self.launch_menu()
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
+        self.assertTrue(message.is_file(), 'quiet launch must show performance fallback warning')
+        self.assertIn('continuing with firmware governors', message.read_text())
+        warning = (self.port / 'last-governor-warning.txt').read_text()
+        self.assertIn('unverified frequency limits', warning)
+        self.assertEqual({p: p.read_bytes() for p in original}, original)
+        self.assertEqual(self.state.read_text(), 'active')
+        self.assertFalse((self.port / 'runs').exists())
+        self.assertFalse((self.port / '.performance-policy-owner.json').exists())
 
     def test_quiet_play_also_restores_policies_when_sudo_filters_environment(self):
         self.write_command('id', '#!/bin/sh\n[ "$1" = -u ] && { echo 1000; exit; }\nexec /usr/bin/id "$@"\n')
