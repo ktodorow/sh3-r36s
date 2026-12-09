@@ -1,5 +1,12 @@
 # Optional governor tuning must not prevent launch
 
+> Publication update: owner requested release on December 9. See [v0.1.2 release record](release-v0.1.2-20261209.md) for published scope and validation. Local-only statements below describe original review stage; issue closure remains unapproved.
+
+2026-12-09 follow-up supersedes tuning defaults and clock validation described
+below: [player device-clock policy](device-clock-policy-20261209.md). Normal play
+now retains user settings; explicit research tuning has no hardcoded speed caps.
+Earlier sections preserve historical diagnosis and validation.
+
 Reviewed 2026-12-08. Base research commit:
 `1a45bd9dadada4798395638c826252f862f9a3e4`. Owner authorized source commits and
 pushes to `research` and `dev`, without a release. Public v0.1.1 ZIP unchanged.
@@ -87,7 +94,7 @@ Owner data mounts read-only; only interpreter/shell runtime fixtures execute.
 Re-run tight loop from repository root:
 
 ```sh
-python3 .port-cache/governor-fallback/run-tests.py verify test_frontend_session.FrontendSessionTests.test_unverified_gpu_frequencies_warn_and_launch_with_unchanged_policies test_frontend_session.FrontendSessionTests.test_quiet_play_reports_optional_tuning_failure_and_still_starts_game
+python3 .port-cache/governor-fallback/run-tests.py verify test_frontend_session.FrontendSessionTests.test_gpu_limit_above_verified_ceiling_warns_and_launch_with_unchanged_policies test_frontend_session.FrontendSessionTests.test_quiet_play_reports_optional_tuning_failure_and_still_starts_game
 ```
 
 No temporary debug instrumentation added. Scratch runners/evidence remain ignored.
@@ -135,3 +142,58 @@ behavior. Owner authorized source publication only. Keep full lifecycle #15 and
 physical/campaign/performance criteria open. No release artifact update or tracker
 closure authorized. `research` retains report/tests/scripts-guide update; lean
 `dev` receives matching launcher changes and player troubleshooting guide.
+
+## Follow-up: accept capped GPU tables with higher optional frequencies
+
+Owner supplied reporter's dArkOSen/kernel 4.4.189 values: GPU min 400 MHz,
+max 520 MHz, available 600/520/480/400 MHz, `simple_ondemand`, and advertised
+`performance` support. This establishes why the original table-wide check fails;
+it does not establish a successful launch on that handheld. Owner requested
+removing the overly strict check. Existing AC03/AC13 and installed-launcher test
+boundary apply; no separate tracker issue selected or closed.
+
+The original guard came from a stock-governor diagnostic on a specific device
+whose verified maxima were CPU 1512 MHz, GPU 520 MHz and DMC 786 MHz. Selecting
+`performance` must preserve numeric limits, own its changes and restore prior
+governors. An unused higher OPP does not violate that contract:
+[Linux 4.4 devfreq ABI](https://github.com/torvalds/linux/blob/v4.4/Documentation/ABI/testing/sysfs-class-devfreq)
+defines the available-frequency list independently of configured min/max limits.
+[dArkOSen README, e537892](https://github.com/djparentx/dArkOSen-R36S/blob/e53789200668ef1ed2a2df5960842aef9081114b/README.md)
+documents optional 600 MHz GPU operation with a 520 MHz default. These are
+build/configuration facts, not a universal dArkOS versus dArkOSen rule.
+
+`ports/performance-governors.py` now checks configured min/max against the
+advertised maximum and verified ceiling, allowing a higher unused OPP. Positive,
+ordered limits, advertised governors, verified ceilings, all-domain prevalidation,
+ownership, readback and exact restoration remain checked. The helper still writes
+governors only. An active 600 MHz GPU cap retains safe firmware-policy fallback;
+this fix does not opt into an unverified overclock profile.
+
+RED–GREEN–REFACTOR evidence remains in ignored `.port-cache/governor-fallback/`:
+
+- `capped-table-red.txt`: new installed-menu regression reproduces rejection using
+  reporter's exact GPU table, limits and governors. Runtime starts under original
+  governors instead of requested `performance`; observed failure is behavioral.
+- `capped-table-green.txt`: minimal limit-check change passes; runtime observes
+  all three `performance` governors while GPU limits remain 400/520 MHz. Runtime
+  failure returns to frontend and restores every original sysfs value.
+- `capped-table-regression-before-update.txt`: five retained failure/restoration
+  checks pass; one old test still expects rejection of the now-supported table.
+  Its fallback case now explicitly configures a 600 MHz cap.
+- `capped-table-refactor.txt`: eight unprivileged ARM64 checks pass, including
+  above-ceiling fallback, zero-limit quiet fallback, partial-write rollback,
+  external-policy conflicts, journal ownership and killed-session restoration.
+  Refactor adds a short comment explaining why advertised OPPs may exceed the cap.
+- `capped-table-linux-regression.txt`: root ARM64 launcher/preflight suite runs
+  84 checks, 83 pass and the permission-denied fixture skips. That fixture passes
+  in the unprivileged eight-check run above, covering all 84 across both users.
+
+Existing ARM64 Docker image reused with explicit `--platform linux/arm64`,
+read-only source/data mounts, and no compilation. Current PortMaster templates,
+first-hand SH3 report and comparable Cuphead source were checked again; prior
+research findings above still apply. Documentation uses content/diff validation;
+no executable behavior added by this report.
+
+Changes remain local and uncommitted. No VM or physical connection, deployment,
+package rebuild, publication or tracker update performed. Affected R36S still
+needs installed-menu gameplay and frontend-return confirmation; no FPS claim.

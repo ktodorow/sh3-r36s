@@ -22,6 +22,25 @@ def digest(path):
         return value.hexdigest()
 
 
+def player_file_identity(root):
+    files = {}
+    executable = root / 'gamedata/sh3.exe'
+    for source in (executable, root / 'gamedata/data', root / 'state'):
+        paths = source.rglob('*') if source.is_dir() and not source.is_symlink() else [source]
+        for path in sorted(paths):
+            if not path.is_file() and not path.is_symlink():
+                continue
+            info = path.lstat()
+            row = {name: getattr(info, 'st_' + name)
+                   for name in ('dev', 'ino', 'size', 'mtime_ns', 'ctime_ns')}
+            if path.is_symlink():
+                row['link'] = os.readlink(path)
+            if path == executable:
+                row['sha256'] = digest(path)
+            files[str(path.relative_to(root))] = row
+    return files
+
+
 def install(root, run, archive, virtual=False):
     if subprocess.run(['pgrep', '-x', 'sh3'], capture_output=True).returncode != 1:
         raise ValueError('Existing game process preserved; exit before updating')
@@ -57,6 +76,9 @@ def install(root, run, archive, virtual=False):
         target, content = files['Silent Hill 3.sh']
         content = content.replace(b' SH3_PERFORMANCE_GOVERNORS=cpu,gpu,dmc', b'')
         files['Silent Hill 3.sh'] = (target, content)
+    preservation_path = evidence / 'release-preservation.json'
+    preservation = {'before': player_file_identity(root), 'after': None, 'unchanged': None}
+    preservation_path.write_text(json.dumps(preservation, indent=2) + '\n')
     for name, (target, content) in files.items():
         if target.is_file() and target.read_bytes() != content:
             backup = evidence / 'previous-release' / name
@@ -71,8 +93,27 @@ def install(root, run, archive, virtual=False):
     (root / 'runtime/.sh3-runtime-owned').touch()
     (root / 'preflight').mkdir(exist_ok=True)
     (root / 'preflight/.sh3-preflight-owned').touch()
+    preservation['after'] = player_file_identity(root)
+    preservation['unchanged'] = preservation['before'] == preservation['after']
+    preservation_path.write_text(json.dumps(preservation, indent=2) + '\n')
+    if not preservation['unchanged']:
+        raise ValueError('Player files changed during install; inspect release-preservation.json')
+    retired = []
+    for name, marker in [('Silent Hill 3 Game.sh', b'# SH3 project game menu;'),
+                         ('Silent Hill 3 Performance.sh', b'# SH3 project performance menu;')]:
+        candidate = root.parent / name
+        if candidate.is_symlink() or not candidate.is_file():
+            continue
+        if not any(line.startswith(marker) for line in candidate.read_bytes().splitlines()[:3]):
+            continue
+        backup = evidence / 'previous-release' / name
+        backup.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(candidate, backup)
+        candidate.unlink()
+        retired.append(name)
     result = {'status': 'installed', 'virtual_profile': virtual,
-              'runtime_sha256': digest(root / 'runtime/sh3'), 'files': sorted(files)}
+              'runtime_sha256': digest(root / 'runtime/sh3'), 'files': sorted(files),
+              'retired_menu_entries': retired}
     (evidence / 'release-install.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result, indent=2))
 

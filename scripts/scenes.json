@@ -1,4 +1,42 @@
 {
+  "startup-clean-320": {
+    "description": "Matched fresh release-smoke replay with frame/CPU profiler disabled; no screenshots or GPU queries",
+    "seed": false,
+    "seconds": 120,
+    "fps_limit": 30,
+    "capture_every": 0,
+    "profile": false,
+    "gpu_profile": false,
+    "internal_resolution": "320x240",
+    "keys": "3:Return+0.4,8:Return+0.4,14:Return+0.4,20:Return+0.4,26:Return+0.4,32:Return+0.4,45:W+3,50:E+1",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,72BFD0,72BFD4,72C7E8,72C7F8,70E66CC,70E66B0,72D274,BCC1B8,70E66C8",
+    "stages": [
+      {
+        "after_seconds": 35,
+        "before_seconds": 120,
+        "inspect": "Estimate coarse frame/time cadence only; verify scene/options/internal size and separate loading from cutscene. No per-frame tails or CPU attribution without profiler."
+      }
+    ]
+  },
+  "startup-profile-320": {
+    "description": "Fresh release-smoke inputs with actual frame-completion timing and internal-size observations; no screenshots or GPU queries",
+    "seed": false,
+    "seconds": 120,
+    "fps_limit": 30,
+    "capture_every": 0,
+    "profile": true,
+    "gpu_profile": false,
+    "internal_resolution": "320x240",
+    "keys": "3:Return+0.4,8:Return+0.4,14:Return+0.4,20:Return+0.4,26:Return+0.4,32:Return+0.4,45:W+3,50:E+1",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,72BFD0,72BFD4,72C7E8,72C7F8,70E66CC,70E66B0,72D274,BCC1B8,70E66C8",
+    "stages": [
+      {
+        "after_seconds": 35,
+        "before_seconds": 120,
+        "inspect": "Separate first-visit room loading, shader misses and scripted cutscenes from live gameplay; report all long frames and actual internal dimensions"
+      }
+    ]
+  },
   "menu-fade-320": {
     "description": "Fresh title and difficulty confirmations: fixed image must fade without accumulating diagonal translation",
     "seed": false,
@@ -48,7 +86,7 @@
     "profile": true,
     "internal_resolution": "320x240",
     "keys": "10:Return+0.4,30:Down+0.2,32:Return+0.4,34:Return+0.4,36:Return+0.4,50:S+6,57:A+2,60:W+5,66:D+2,69:B+7,70:Space+5,80:S+6,87:A+2,90:W+5,96:D+2,99:B+7,100:Space+5,110:S+6,117:A+2,120:W+5,126:D+2,129:B+7,130:Space+5,140:S+6,147:A+2,150:W+5,156:D+2,159:B+7,160:Space+5,170:S+6,177:A+2,180:W+5,186:D+2,189:B+7,190:Space+5,200:S+6,207:A+2,210:W+5,216:D+2,219:B+7,220:Space+5,230:S+6,237:A+2,240:W+5,246:D+2,249:B+7,250:Space+5,260:S+6,267:A+2,270:W+5,276:D+2,279:B+7,280:Space+5,290:S+6,297:A+2,300:W+5,306:D+2,309:B+7,310:Space+5,320:S+6,327:A+2,330:W+5,336:D+2,339:B+7,340:Space+5,350:S+6,357:A+2,360:W+5,366:D+2,369:B+7,370:Space+5,380:S+6,387:A+2,390:W+5,396:D+2,399:B+7,400:Space+5,410:S+6,417:A+2,420:W+5,426:D+2,429:B+7,430:Space+5,440:S+6,447:A+2,450:W+5,456:D+2,459:B+7,460:Space+5,470:S+6,477:A+2,480:W+5,486:D+2,489:B+7,490:Space+5,500:S+6,507:A+2,510:W+5,516:D+2,519:B+7,520:Space+5,530:S+6,537:A+2,540:W+5,546:D+2,549:B+7,550:Space+5,560:S+6,567:A+2,570:W+5,576:D+2,579:B+7,580:Space+5,590:S+6,597:A+2,600:W+5,606:D+2,609:B+7,610:Space+5,620:S+6,627:A+2,630:W+5,636:D+2,639:B+7,640:Space+5,650:S+6,657:A+2,660:W+5,666:D+2,669:B+7,670:Space+5,680:S+6,687:A+2,690:W+5,696:D+2,699:B+7,700:Space+5,710:S+6,717:A+2,720:W+5,726:D+2,729:B+7,730:Space+5,740:S+6,747:A+2,750:W+5,756:D+2,759:B+7,760:Space+5,770:S+6,777:A+2,780:W+5,786:D+2,789:B+7,790:Space+5,800:S+6,807:A+2,810:W+5,816:D+2,819:B+7,820:Space+5,830:S+6,837:A+2,840:W+5,846:D+2,849:B+7,850:Space+5,860:S+6,867:A+2,870:W+5,876:D+2,879:B+7,880:Space+5,890:S+6,897:A+2,900:W+5,906:D+2,909:B+7,910:Space+5,920:S+6,927:A+2,930:W+5,936:D+2,939:B+7,940:Space+5,950:S+6,957:A+2,960:W+5,966:D+2,969:B+7,970:Space+5",
-    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAA4,712CAAC,712CAB0,72BFD0,72BFD4",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAA4,712CAAC,712CAB0,72BFD0,72BFD4,70E66C8,70E66CC,70E66B0,72D274",
     "stages": [
       {
         "after_seconds": 48,
@@ -84,7 +122,7 @@
     "profile": true,
     "internal_resolution": "640x480",
     "keys": "10:Return+0.4,30:Down+0.2,32:Return+0.4,34:Return+0.4,36:Return+0.4,48:I+0.4,51:S+0.15,53:S+0.15,55:E+0.15,57:E+0.15,60:Return+0.15,61:Return+0.15,62:I+0.4,63:B+6,64:Space+3,75:S+6,82:A+2,85:W+5,91:D+2,94:S+5,100:B+5,101:Space+3,108:W+5,114:A+2,117:S+5,123:D+2,126:B+5,127:Space+3,134:W+5,140:A+2,143:S+5,149:D+2,152:B+5,153:Space+3,160:W+5,166:S+5",
-    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAAC,72BFD0,72BFD4",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAAC,72BFD0,72BFD4,70E66C8,70E66CC,70E66B0,72D274",
     "stages": [
       {
         "after_seconds": 50,
@@ -102,7 +140,7 @@
     "profile": true,
     "internal_resolution": "320x240",
     "keys": "10:Return+0.4,30:Down+0.2,32:Return+0.4,34:Return+0.4,36:Return+0.4,48:I+0.4,51:S+0.15,53:S+0.15,55:E+0.15,57:E+0.15,60:Return+0.15,61:Return+0.15,62:I+0.4,63:B+6,64:Space+3,75:S+6,82:A+2,85:W+5,91:D+2,94:S+5,100:B+5,101:Space+3,108:W+5,114:A+2,117:S+5,123:D+2,126:B+5,127:Space+3,134:W+5,140:A+2,143:S+5,149:D+2,152:B+5,153:Space+3,160:W+5,166:S+5",
-    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAAC,72BFD0,72BFD4",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAAC,72BFD0,72BFD4,70E66C8,70E66CC,70E66B0,72D274",
     "stages": [
       {
         "after_seconds": 50,
@@ -677,5 +715,43 @@
     "gl_trace": false,
     "gl_drain": false,
     "gl_trace_coarse": false
+  },
+  "performance-clean-320": {
+    "description": "Matched checkpoint gameplay without frame/CPU profiler, screenshots or GPU queries; coarse cadence verification only",
+    "seed": true,
+    "seconds": 180,
+    "fps_limit": 30,
+    "capture_every": 0,
+    "profile": false,
+    "internal_resolution": "320x240",
+    "keys": "10:Return+0.4,30:Down+0.2,32:Return+0.4,34:Return+0.4,36:Return+0.4,48:I+0.4,51:S+0.15,53:S+0.15,55:E+0.15,57:E+0.15,60:Return+0.15,61:Return+0.15,62:I+0.4,63:B+6,64:Space+3,75:S+6,82:A+2,85:W+5,91:D+2,94:S+5,100:B+5,101:Space+3,108:W+5,114:A+2,117:S+5,123:D+2,126:B+5,127:Space+3,134:W+5,140:A+2,143:S+5,149:D+2,152:B+5,153:Space+3,160:W+5,166:S+5",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAAC,72BFD0,72BFD4,70E66C8,70E66CC,70E66B0,72D274",
+    "stages": [
+      {
+        "after_seconds": 75,
+        "before_seconds": 180,
+        "inspect": "Verify live movement and loaded options; use 60-frame observation intervals for coarse cadence only. No per-frame tails or CPU attribution without profiler."
+      }
+    ],
+    "gpu_profile": false
+  },
+  "sustained-clean-320": {
+    "description": "Matched fifteen-minute checkpoint route without frame/CPU profiler, screenshots or GPU queries; coarse cadence and audio recovery verification",
+    "seed": true,
+    "seconds": 990,
+    "fps_limit": 30,
+    "capture_every": 0,
+    "profile": false,
+    "internal_resolution": "320x240",
+    "keys": "10:Return+0.4,30:Down+0.2,32:Return+0.4,34:Return+0.4,36:Return+0.4,50:S+6,57:A+2,60:W+5,66:D+2,69:B+7,70:Space+5,80:S+6,87:A+2,90:W+5,96:D+2,99:B+7,100:Space+5,110:S+6,117:A+2,120:W+5,126:D+2,129:B+7,130:Space+5,140:S+6,147:A+2,150:W+5,156:D+2,159:B+7,160:Space+5,170:S+6,177:A+2,180:W+5,186:D+2,189:B+7,190:Space+5,200:S+6,207:A+2,210:W+5,216:D+2,219:B+7,220:Space+5,230:S+6,237:A+2,240:W+5,246:D+2,249:B+7,250:Space+5,260:S+6,267:A+2,270:W+5,276:D+2,279:B+7,280:Space+5,290:S+6,297:A+2,300:W+5,306:D+2,309:B+7,310:Space+5,320:S+6,327:A+2,330:W+5,336:D+2,339:B+7,340:Space+5,350:S+6,357:A+2,360:W+5,366:D+2,369:B+7,370:Space+5,380:S+6,387:A+2,390:W+5,396:D+2,399:B+7,400:Space+5,410:S+6,417:A+2,420:W+5,426:D+2,429:B+7,430:Space+5,440:S+6,447:A+2,450:W+5,456:D+2,459:B+7,460:Space+5,470:S+6,477:A+2,480:W+5,486:D+2,489:B+7,490:Space+5,500:S+6,507:A+2,510:W+5,516:D+2,519:B+7,520:Space+5,530:S+6,537:A+2,540:W+5,546:D+2,549:B+7,550:Space+5,560:S+6,567:A+2,570:W+5,576:D+2,579:B+7,580:Space+5,590:S+6,597:A+2,600:W+5,606:D+2,609:B+7,610:Space+5,620:S+6,627:A+2,630:W+5,636:D+2,639:B+7,640:Space+5,650:S+6,657:A+2,660:W+5,666:D+2,669:B+7,670:Space+5,680:S+6,687:A+2,690:W+5,696:D+2,699:B+7,700:Space+5,710:S+6,717:A+2,720:W+5,726:D+2,729:B+7,730:Space+5,740:S+6,747:A+2,750:W+5,756:D+2,759:B+7,760:Space+5,770:S+6,777:A+2,780:W+5,786:D+2,789:B+7,790:Space+5,800:S+6,807:A+2,810:W+5,816:D+2,819:B+7,820:Space+5,830:S+6,837:A+2,840:W+5,846:D+2,849:B+7,850:Space+5,860:S+6,867:A+2,870:W+5,876:D+2,879:B+7,880:Space+5,890:S+6,897:A+2,900:W+5,906:D+2,909:B+7,910:Space+5,920:S+6,927:A+2,930:W+5,936:D+2,939:B+7,940:Space+5,950:S+6,957:A+2,960:W+5,966:D+2,969:B+7,970:Space+5",
+    "peek": "72D2C0,8984E0,8984E8,898660,72C7F0,72C7F4,BCC630,70E66F4,712CAA0,712CAA4,712CAAC,712CAB0,72BFD0,72BFD4,70E66C8,70E66CC,70E66B0,72D274",
+    "stages": [
+      {
+        "after_seconds": 48,
+        "before_seconds": 990,
+        "inspect": "Verify live player and changing position throughout; report coarse 60-frame cadence, audio recovery logs, clocks and temperatures. No per-frame tails without profiler; no listening verdict from logs."
+      }
+    ],
+    "gpu_profile": false
   }
 }

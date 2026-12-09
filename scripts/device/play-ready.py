@@ -75,7 +75,8 @@ def inspect(root, hash_assets=False):
     metadata = [{'path': game.findtext('path'), 'name': game.findtext('name')}
                 for game in ET.parse(gamelist).getroot().findall('game')
                 if 'Silent Hill 3' in (game.findtext('path') or '')] if gamelist.is_file() else []
-    return {'entries': entries, 'saves': saves, 'diagnostics': diagnostics,
+    return {'port_root': str(root.resolve()), 'frontend_ports_root': str(Path('/roms/ports').resolve()),
+            'entries': entries, 'saves': saves, 'diagnostics': diagnostics,
             'assets': assets, 'menus': menus, 'layouts': layouts,
             'state_files': state_files, 'menu_metadata': metadata, 'user_id': os.geteuid(),
             'maintenance': maintenance_processes(root),

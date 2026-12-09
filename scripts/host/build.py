@@ -46,7 +46,6 @@ def package_release(runtime, input_sha1, epoch, commit):
     files = {
         "Silent Hill 3.sh": ROOT / "ports/Silent Hill 3 Play.sh",
         "sh3/runtime/sh3": runtime / "sh3",
-        "sh3/README.md": ROOT / "README.md",
         "sh3/CREDITS.md": ROOT / "CREDITS.md",
         "sh3/licenses/xboxrecomp-MIT.txt": ROOT / "third_party/xboxrecomp/LICENSE",
         "sh3/preflight/scripts/build/check-data.sh": ROOT / "scripts/build/check-data.sh",
@@ -57,10 +56,7 @@ def package_release(runtime, input_sha1, epoch, commit):
         files["sh3/preflight/ports/" + name] = ROOT / "ports" / name
     content = {name: path.read_bytes() for name, path in files.items()}
     content["sh3/runtime/input.sha1"] = (input_sha1 + "\n").encode()
-    content["sh3/gamedata/README.txt"] = (
-        "No game files are included. You need your own copy of the PC game;\n"
-        "copy matching sh3.exe and complete data/ folder here. See ../README.md.\n"
-    ).encode()
+    content["sh3/gamedata/"] = b""
     content["sh3/release.json"] = (json.dumps({
         "title": "Silent Hill 3", "architecture": "linux-aarch64", "source_commit": commit,
         "input_sha1": input_sha1, "fps_limit": 30, "internal_resolution": "320x240",
@@ -78,6 +74,8 @@ def package_release(runtime, input_sha1, epoch, commit):
             info.create_system = 3
             executable = name.endswith((".sh", ".py")) or name == "sh3/runtime/sh3"
             info.external_attr = (0o100755 if executable else 0o100644) << 16
+            if name.endswith("/"):
+                info.external_attr = (0o40755 << 16) | 0x10
             info.compress_type = zipfile.ZIP_DEFLATED
             package.writestr(info, data)
     temporary.replace(archive)

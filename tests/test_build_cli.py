@@ -13,6 +13,38 @@ import zipfile
 REPO = Path(__file__).resolve().parents[1]
 
 
+class ReleasePackageTests(unittest.TestCase):
+    def test_player_archive_omits_readmes_and_keeps_empty_game_data_folder(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ["scripts/host/build.py", "README.md", "CREDITS.md",
+                         "third_party/xboxrecomp/LICENSE", "scripts/build/check-data.sh",
+                         "scripts/required-data.txt", "ports/Silent Hill 3 Play.sh",
+                         "ports/Silent Hill 3 Game.sh", "ports/Silent Hill 3.sh",
+                         "ports/game-session.sh", "ports/restore-frontend.sh",
+                         "ports/performance-governors.py"]:
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(REPO / name, target)
+            runtime = root / "runtime"
+            runtime.mkdir()
+            (runtime / "sh3").write_bytes(b"public native artifact fixture")
+            result = subprocess.run(
+                ["python3", "-c",
+                 "import runpy; from pathlib import Path; "
+                 "runpy.run_path('scripts/host/build.py')['package_release']("
+                 "Path('runtime'), 'fixture-input', '1700000000', 'fixture-commit')"],
+                cwd=root, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            with zipfile.ZipFile(root / "dist/release/sh3-r36s-30fps.zip") as archive:
+                self.assertFalse(any(Path(name).name.lower().startswith('readme')
+                                     for name in archive.namelist()))
+                archive.extractall(root / "installed")
+            self.assertEqual(list((root / "installed/sh3/gamedata").iterdir()), [])
+            self.assertEqual((root / "installed/sh3/runtime/sh3").read_bytes(),
+                             b"public native artifact fixture")
+
+
 @unittest.skipUnless((REPO / "SILENT HILL 3/sh3.exe").is_file(), "requires ignored owner installation")
 class BuildCliTests(unittest.TestCase):
     def setUp(self):

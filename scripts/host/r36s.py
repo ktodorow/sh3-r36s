@@ -111,6 +111,10 @@ def main():
                         help='SH3-only play preparation; stream evidence without device run logs')
     parser.add_argument('--play-settings', type=Path, help='Fresh, game-created data.sys for personal play install')
     parser.add_argument("--seed-session", type=Path, help="Copy explicit checkpoint into isolated scene session")
+    parser.add_argument('--scene-cache', type=Path,
+                        help='Copy only shader caches into an isolated fresh scene; preserve saves and settings')
+    parser.add_argument('--scene-options', type=Path,
+                        help='Copy selected game-created data.sys into isolated fresh scene; preserve progress')
     parser.add_argument("--physical-controls", action="store_true",
                         help="Run handheld input check through game menu, without scripted keys or captures")
     parser.add_argument("--physical-profile", choices=["320x240", "640x480"],
@@ -155,10 +159,10 @@ def main():
         parser.error('--runtime-package requires native runtime, graphics or game action')
     if args.performance_governors:
         domains = args.performance_governors.split(',')
-        if (args.action != 'game' or not args.scene or not args.seed_session or
+        if (args.action != 'game' or not args.scene or
                 len(set(domains)) != len(domains) or not set(domains) <= {'cpu', 'gpu', 'dmc'} or
                 args.persistent_state or args.import_session):
-            parser.error('--performance-governors requires isolated seeded game scene and cpu,gpu,dmc domains')
+            parser.error('--performance-governors requires isolated game scene and cpu,gpu,dmc domains')
     if args.prime_program_cache and args.action != "game":
         parser.error("--prime-program-cache requires game action")
     primed_cache = None
@@ -190,6 +194,24 @@ def main():
         parser.error("--seed-session requires --scene")
     if args.scene and SCENES[args.scene]["seed"] and not args.seed_session:
         parser.error("Selected scene requires --seed-session")
+    scene_cache = {}
+    scene_options = None
+    if args.scene_options:
+        if (args.action != 'game' or not args.scene or SCENES[args.scene]['seed'] or
+                args.seed_session or args.persistent_state or args.import_session):
+            parser.error('--scene-options requires an isolated fresh game scene without checkpoint seed')
+        if not args.scene_options.is_file() or not 0 < args.scene_options.stat().st_size <= 4096:
+            parser.error('Scene options require bounded game-created data.sys')
+        scene_options = args.scene_options.read_bytes()
+    if args.scene_cache:
+        if (args.action != 'game' or not args.scene or SCENES[args.scene]['seed'] or
+                args.seed_session or args.persistent_state or args.import_session):
+            parser.error('--scene-cache requires an isolated fresh game scene without checkpoint seed')
+        for name in ('sh3-progs.bin', 'sh3-gl-cache.bin'):
+            source = args.scene_cache / name
+            if not source.is_file() or not 0 < source.stat().st_size <= 32 * 1024 * 1024:
+                parser.error('Scene cache requires both bounded shader cache files')
+            scene_cache[name] = source.read_bytes()
     if args.seed_session:
         args.seed_session = args.seed_session.resolve()
         for name in ("savedata/data.001", "savedata/data.sys"):
@@ -262,6 +284,10 @@ def main():
     out = ROOT / "r36s-dumps" / port / run_id
     out.mkdir(parents=True)
     scene = scene_identity(args.scene, args.seed_session, package / 'sh3') if args.scene else None
+    if scene_cache:
+        scene['cache_sha256'] = {name: hashlib.sha256(data).hexdigest() for name, data in scene_cache.items()}
+    if scene_options is not None:
+        scene['options_sha256'] = hashlib.sha256(scene_options).hexdigest()
     if scene:
         (out / "scene-identity.json").write_text(json.dumps(scene, indent=2) + "\n")
     remote = f"/roms2/ports/{port}/runs/{args.retry_collection or run_id}"
@@ -458,6 +484,13 @@ def main():
                 shutil.copy2(args.import_session / name, dest)
             if scene:
                 (payload / "scene-plan.json").write_text(json.dumps(scene["plan"], indent=2) + "\n")
+                if scene_options is not None:
+                    (payload / 'scene-options').mkdir()
+                    (payload / 'scene-options/data.sys').write_bytes(scene_options)
+                if scene_cache:
+                    (payload / 'scene-cache').mkdir()
+                    for name, data in scene_cache.items():
+                        (payload / 'scene-cache' / name).write_bytes(data)
                 if args.seed_session:
                     for name in scene["seed_sha256"]:
                         dest = payload / "scene-seed" / name
@@ -506,6 +539,13 @@ def main():
             statuses["service-collection"] = collect_archive('collect-service', '-launch-service', out / 'service')
         if scene:
             scene["source_preserved"] = not args.seed_session or seed_hashes(args.seed_session) == scene["seed_sha256"]
+            if scene_cache:
+                scene['source_preserved'] &= all((args.scene_cache / name).is_file() and
+                    hashlib.sha256((args.scene_cache / name).read_bytes()).hexdigest() == digest
+                    for name, digest in scene['cache_sha256'].items())
+            if scene_options is not None:
+                scene['source_preserved'] &= (args.scene_options.is_file() and
+                    hashlib.sha256(args.scene_options.read_bytes()).hexdigest() == scene['options_sha256'])
             (out / "scene-identity.json").write_text(json.dumps(scene, indent=2) + "\n")
             statuses["source-preserved"] = scene["source_preserved"]
         if imported:

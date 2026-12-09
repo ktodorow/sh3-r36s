@@ -102,6 +102,13 @@ if [ "$MODE" = game ]; then
         fi
     fi
     source_session=${source_launch:+$source_launch/session}
+    unset SH3_SCENE_CACHE SH3_SCENE_OPTIONS
+    if [ -d "$PAYLOAD/scene-cache" ]; then
+        export SH3_SCENE_CACHE="$PAYLOAD/scene-cache"
+    fi
+    if [ -f "$PAYLOAD/scene-options/data.sys" ]; then
+        export SH3_SCENE_OPTIONS="$PAYLOAD/scene-options/data.sys"
+    fi
     if [ -d "$PAYLOAD/scene-seed" ]; then
         source_session="$PAYLOAD/scene-seed"
         source_launch=deployed-scene-seed

@@ -167,18 +167,65 @@ exit 7
         self.assertFalse((self.port / '.performance-policy-owner.json').exists())
         self.assertFalse((self.port / 'runs/service-fixture-service/power-applied.json').exists())
 
-    def test_unverified_gpu_frequencies_warn_and_launch_with_unchanged_policies(self):
+    def test_play_menu_preserves_user_policies_during_game_and_after_failure(self):
+        source = REPO / 'ports/Silent Hill 3 Play.sh'
+        self.menu = self.root / source.name
+        shutil.copyfile(source, self.menu)
         sysfs, entries = self.power_fixture()
-        (entries[1][0].parent / 'available_frequencies').write_text('400000000 520000000 600000000\n')
         original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
+        observed = self.root / 'game-policies.txt'
+        runtime = self.port / 'runtime/sh3'
+        runtime.write_text('#!/bin/sh\ncat ' + ' '.join(str(path) for path, _ in entries) +
+                           ' > ' + str(observed) + '\nexit 7\n')
+        for diagnostics in ('0', '1'):
+            with self.subTest(diagnostics=diagnostics), patch.dict(os.environ, {
+                    'SH3_SYSFS_ROOT': str(sysfs), 'SH3_DIAGNOSTICS': diagnostics,
+                    'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc'}):
+                result = self.launch_menu()
+                self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+                self.assertEqual(observed.read_text(), 'ondemand\nsimple_ondemand\ndmc_ondemand\n')
+                self.assertEqual({p: p.read_bytes() for p in original}, original)
+                self.assertFalse((self.port / '.performance-policy.lock').exists())
+                self.assertFalse((self.port / '.performance-policy-owner.json').exists())
+                self.assertEqual(self.state.read_text(), 'active')
+
+    def test_capped_gpu_with_higher_available_frequency_tunes_and_restores_without_changing_limits(self):
+        sysfs, entries = self.power_fixture()
+        gpu = entries[1][0].parent
+        (gpu / 'available_frequencies').write_text('600000000 520000000 480000000 400000000\n')
+        (gpu / 'available_governors').write_text('dmc_ondemand userspace powersave performance simple_ondemand\n')
+        original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
+        runtime = self.port / 'runtime/sh3'
+        observed = [path for path, _ in entries] + [gpu / 'min_freq', gpu / 'max_freq']
+        runtime.write_text('#!/bin/sh\ncat ' + ' '.join(str(path) for path in observed) + '\nexit 7\n')
         with patch.dict(os.environ, {'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc', 'SH3_SYSFS_ROOT': str(sysfs)}):
             result = self.launch_menu()
         self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
-        self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
+        log = (self.port / 'runs/service-fixture/stdout.txt').read_text()
+        self.assertIn('performance\n' * 3 + '400000000\n520000000\n', log)
         self.assertEqual({p: p.read_bytes() for p in original}, original)
         self.assertEqual(self.state.read_text(), 'active')
-        self.assertIn('continuing with firmware governors', result.stderr)
-        self.assertIn('unverified frequency limits', result.stderr)
+        self.assertFalse((self.port / 'last-governor-warning.txt').exists())
+        self.assertFalse((self.port / '.performance-policy-owner.json').exists())
+
+    def test_opt_in_governors_use_device_limits_without_clock_ceilings(self):
+        sysfs, entries = self.power_fixture()
+        for index, (minimum, maximum) in enumerate([(1008000, 1800000), (0, 600000000), (0, 900000000)]):
+            directory = entries[index][0].parent
+            prefix = 'scaling_' if index == 0 else ''
+            (directory / (prefix + 'min_freq')).write_text(str(minimum) + '\n')
+            (directory / (prefix + 'max_freq')).write_text(str(maximum) + '\n')
+        (entries[0][0].parent / 'cpuinfo_max_freq').write_text('1800000\n')
+        original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
+        runtime = self.port / 'runtime/sh3'
+        runtime.write_text('#!/bin/sh\ncat ' + ' '.join(str(path) for path, _ in entries) + '\nexit 7\n')
+        with patch.dict(os.environ, {'SH3_PERFORMANCE_GOVERNORS': 'cpu,gpu,dmc', 'SH3_SYSFS_ROOT': str(sysfs)}):
+            result = self.launch_menu()
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertIn('performance\n' * 3, (self.port / 'runs/service-fixture/stdout.txt').read_text())
+        self.assertEqual({p: p.read_bytes() for p in original}, original)
+        self.assertEqual(self.state.read_text(), 'active')
+        self.assertFalse((self.port / 'last-governor-warning.txt').exists())
         self.assertFalse((self.port / '.performance-policy-owner.json').exists())
 
     def test_unsupported_domain_skips_all_changes_and_launches_game(self):
@@ -284,12 +331,12 @@ exit 7
         request = json.loads((self.root / "unit-request.json").read_text())
         self.assertFalse(any(arg.startswith("--property=RuntimeMaxSec=") for arg in request))
 
-    def test_quiet_play_reports_optional_tuning_failure_and_still_starts_game(self):
+    def test_quiet_play_with_unavailable_tuning_runs_without_warning_or_policy_changes(self):
         source = REPO / 'ports/Silent Hill 3 Play.sh'
         self.menu = self.root / source.name
         shutil.copyfile(source, self.menu)
         sysfs, entries = self.power_fixture()
-        (entries[1][0].parent / 'max_freq').write_text('0\n')
+        (entries[1][0].parent / 'available_governors').unlink()
         original = {p: p.read_bytes() for p in sysfs.rglob('*') if p.is_file()}
         control = self.pm / 'control.txt'
         message = self.root / 'player-warning.txt'
@@ -299,10 +346,8 @@ exit 7
             result = self.launch_menu()
         self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
         self.assertEqual(self.trace.read_text().splitlines(), ['stop', 'runtime', 'start'])
-        self.assertTrue(message.is_file(), 'quiet launch must show performance fallback warning')
-        self.assertIn('continuing with firmware governors', message.read_text())
-        warning = (self.port / 'last-governor-warning.txt').read_text()
-        self.assertIn('unverified frequency limits', warning)
+        self.assertFalse(message.exists(), 'player settings must not trigger tuning warnings')
+        self.assertFalse((self.port / 'last-governor-warning.txt').exists())
         self.assertEqual({p: p.read_bytes() for p in original}, original)
         self.assertEqual(self.state.read_text(), 'active')
         self.assertFalse((self.port / 'runs').exists())
@@ -433,14 +478,24 @@ Path(os.environ['SH3_PROFILE']).write_text('complete game interval; profile flus
     def run_timing_scene(self, frame_profile=False, scene_name=None, fps_limit=None,
                          compiled_cache=False, prime_cache=None, gpu_profile=None,
                          expected_status=7, swap_interval=None, counter_probe=False, gl_trace=None,
-                         gl_drain=None, gl_trace_coarse=None):
+                         gl_drain=None, gl_trace_coarse=None, fresh_cache=False, fresh_options=False):
         payload = self.root / "payload"
         (payload / "runtime").mkdir(parents=True)
         (payload / "ports").mkdir()
         seed = payload / "scene-seed/savedata"
-        seed.mkdir(parents=True)
-        (seed / "data.001").write_bytes(b"timing checkpoint")
-        (seed / "data.sys").write_bytes(b"checkpoint index")
+        if fresh_cache:
+            cache = payload / 'scene-cache'
+            (cache / 'savedata').mkdir(parents=True)
+            (cache / 'sh3-progs.bin').write_bytes(b'known shader keys')
+            (cache / 'sh3-gl-cache.bin').write_bytes(b'known driver programs')
+            (cache / 'savedata/data.sys').write_bytes(b'do not import settings')
+        if fresh_options:
+            (payload / 'scene-options').mkdir()
+            (payload / 'scene-options/data.sys').write_bytes(b'selected game-created options')
+        if not (fresh_cache or fresh_options):
+            seed.mkdir(parents=True)
+            (seed / "data.001").write_bytes(b"timing checkpoint")
+            (seed / "data.sys").write_bytes(b"checkpoint index")
         if prime_cache is not None:
             cache = payload / 'performance-cache/sh3-gl-cache.bin'
             cache.parent.mkdir()
@@ -520,7 +575,8 @@ exit 7
         if compiled_cache:
             self.assertIn('compiled checkpoint programs', log)
             self.assertEqual((seed.parent / 'sh3-gl-cache.bin').read_bytes(), b'compiled checkpoint programs')
-        self.assertEqual((seed / "data.001").read_bytes(), b"timing checkpoint")
+        if not (fresh_cache or fresh_options):
+            self.assertEqual((seed / "data.001").read_bytes(), b"timing checkpoint")
         self.assertEqual(self.state.read_text(), "active")
         return self.port / "runs/deploy-launch/frame-times.csv"
 
@@ -690,6 +746,32 @@ exit 7
 
     def test_checkpoint_compiled_programs_reach_detached_runtime(self):
         self.run_timing_scene(compiled_cache=True)
+
+    def test_fresh_scene_warms_only_caches_through_detached_runtime(self):
+        state = self.port / 'state/savedata'
+        state.mkdir(parents=True)
+        (state / 'data.001').write_bytes(b'keep owner progress')
+        self.run_timing_scene(scene_name='startup-profile-320', fresh_cache=True)
+        session = self.port / 'runs/deploy-launch/session'
+        self.assertEqual((session / 'sh3-progs.bin').read_bytes(), b'known shader keys')
+        self.assertEqual((session / 'sh3-gl-cache.bin').read_bytes(), b'known driver programs')
+        self.assertFalse((session / 'savedata/data.001').exists())
+        self.assertFalse((session / 'savedata/data.sys').exists())
+        self.assertEqual((state / 'data.001').read_bytes(), b'keep owner progress')
+        self.assertEqual((self.root / 'payload/scene-cache/sh3-gl-cache.bin').read_bytes(),
+                         b'known driver programs')
+
+    def test_fresh_scene_options_reach_game_without_loading_or_replacing_owner_progress(self):
+        state = self.port / 'state/savedata'
+        state.mkdir(parents=True)
+        (state / 'data.001').write_bytes(b'keep owner progress')
+        self.run_timing_scene(scene_name='startup-profile-320', fresh_options=True)
+        session = self.port / 'runs/deploy-launch/session'
+        self.assertEqual((session / 'savedata/data.sys').read_bytes(), b'selected game-created options')
+        self.assertFalse((session / 'savedata/data.001').exists())
+        self.assertEqual((state / 'data.001').read_bytes(), b'keep owner progress')
+        self.assertEqual((self.root / 'payload/scene-options/data.sys').read_bytes(),
+                         b'selected game-created options')
 
     def test_clean_profile_scene_keeps_checkpoint_schedule_without_frame_profiler(self):
         report = self.run_timing_scene(scene_name='profile-clean-320')

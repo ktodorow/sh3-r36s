@@ -8,13 +8,14 @@ Native port of the PC version of **Silent Hill 3** for R36S.
 
 ## Current release and features
 
-Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.1-r36s-30fps): **`sh3-r36s-30fps.zip`**.
+Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.2-r36s-30fps): **`sh3-r36s-30fps.zip`**.
 
 - **30 FPS cap**, **320×240 internal → 640×480 output**, 4:3.
 - Direct launch, R36S controls and button remapping.
 - Persistent saves/settings and shader caches in `sh3/state/`; diagnostics off by default.
 - Automatic compatibility repair for PC EXE variants retaining original game layout; no EXE hash whitelist.
 - Corrected diagonal screen drift during low-resolution fades.
+- Preserves your device's CPU, GPU and memory clock settings; no required clock speeds.
 
 **Preview limits:** original FMVs are skipped; stutters and frame drops can occur. Full campaign testing remains in progress.
 
@@ -30,19 +31,21 @@ Transfer through the SD card or an FTP server. For FTP setup, see the [R36S Hand
 
 Keep `sh3/gamedata/` and `sh3/state/` when updating. Exit with **Select+Start** before powering off.
 
+Normal play uses your device's CPU, GPU and memory policies without selecting governors.
+
 ## Launch troubleshooting
 
-If v0.1.1 returns to EmulationStation after a few seconds with
-`Governor diagnostic failed: unverified frequency limits`, edit installed
-`Silent Hill 3.sh`: change `SH3_PERFORMANCE_GOVERNORS=cpu,gpu,dmc` to
-`SH3_PERFORMANCE_GOVERNORS=cpu,dmc`. If another domain fails, use
-`SH3_PERFORMANCE_GOVERNORS=` to disable port governor tuning entirely.
+If v0.1.1 returns to EmulationStation with
+`Governor diagnostic failed: unverified frequency limits`, upgrade to v0.1.2.
+Keep `sh3/gamedata/` and `sh3/state/` when extracting the update.
 
-Updated source launcher lets failed optional tuning warn and continue with firmware
-governors after successful rollback. Warning appears through PortMaster when
-available; `sh3/last-governor-warning.txt` retains reason even with diagnostics off.
-Pending governor recovery still blocks launch. Existing v0.1.1 ZIP does not include
-this source fix.
+For smoother gameplay, use **Noise Effect Off, Lens Flare Low, Shadow No and
+Blood Little** in game options. Tested park, hospital, mall and church routes
+averaged 29.8–30 FPS on physical R36S with these settings; results vary by scene
+and graphics preferences. Updating preserves your existing options.
+
+Occasional audio underruns remain under investigation. This release updates
+launcher behavior; native game binary is unchanged from v0.1.1.
 
 ## Controls
 

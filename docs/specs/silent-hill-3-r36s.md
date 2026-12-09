@@ -18,6 +18,10 @@ build/runtime source plus player and developer guides. Owner also explicitly
 requested upload of existing uncommitted work. No implementation issue closure
 was requested by this repository/publication task.
 
+December 9 packaging update: owner requires README files omitted from player ZIP
+and release notes kept short. Preserve empty `sh3/gamedata/` directory; installation
+instructions remain on GitHub.
+
 ## Executable compatibility update — 2026-12-07
 
 Owner requests player support for different PC `sh3.exe` variants without an EXE
@@ -32,6 +36,20 @@ game scene → orderly return to frontend, checked with supplied alternative and
 original control using same native artifact. Record actual EXE hashes and source
 preservation. VM proves tested startup/scene/cleanup only; physical and campaign
 criteria remain unchanged. See [trial evidence](../../reports/alternate-executable-vm.md).
+
+## Device clock policy update — 2026-12-09
+
+Owner requires normal player launch to use user's existing CPU, GPU and memory
+clock settings and governors. Launcher must neither select performance governors
+automatically nor require particular clock speeds, frequency tables or hardware
+maximums. This also applies when player launch enables diagnostic recording.
+Keep preview rendering and FPS settings unchanged.
+
+Explicit research governor comparisons remain opt-in and separate from player
+launch, without hardcoded speed ceilings. Preserve numeric limits, ownership,
+rollback and restoration safeguards. Existing installed-launcher → session →
+frontend test boundary applies; fixtures verify policy preservation and cleanup,
+without establishing physical FPS, thermals or firmware compatibility.
 
 ## Problem Statement
 
@@ -65,7 +83,7 @@ Full port includes complete campaign, original FMVs, real-time cutscenes, audio,
 | AC12 | Long sessions and repeated transitions fit available device memory without OOM kills, unbounded growth, or save corruption. | Peak resident/system memory, relevant GPU allocation/heap telemetry, hot-session clocks, and soak results. |
 | AC13 | Builds, device runs, and evidence collection are repeatable using project-owned workflows; original Game data, existing saves/logs, and unrelated ports remain preserved. | Pinned build inputs, scripted run identity, collected results, and integrity checks. |
 
-Stable 30 FPS is target, not established result or average-FPS shortcut. Frame budget is approximately 33.33 ms. Report p50/p95/p99/max, sustained dips, loading stalls, shader warm-up, and audio underruns separately. Exact allowance for rare loading/transition stalls remains open before final acceptance; do not invent a numeric waiver or silently lower target. FMVs retain source media cadence and duration rather than being forced to gameplay frame rate.
+Stable 30 FPS is target, not established result or average-FPS shortcut. Frame budget is approximately 33.33 ms. Report p50/p95/p99/max, sustained dips, loading stalls, shader warm-up, and audio underruns separately. Owner performance clarification, 2026-12-09: loading-screen pauses up to 2 seconds accepted when reported separately; gameplay targets 30 FPS with dips above 25 FPS. Cutscene-only FPS dips do not block performance acceptance; gameplay is priority. Normal player launch still preserves device settings. FMVs retain source media cadence and duration rather than being forced to gameplay frame rate.
 
 Owner performance update, 2026-11-14: retain 30 FPS target; brief drops to 25 FPS
 are acceptable, drops to15–20 FPS are not. Report dip depth and duration rather
@@ -198,7 +216,7 @@ validate address-specific hooks and generated code during runtime work. Do not
 reuse generated code from another profile or accept arbitrary hashes. Preserve
 original; patches operate on ignored working copy. See [issue #1 evidence](../../reports/issue-01-preflight.md).
 
-Historical Delver evidence recorded owner's Mali-G31 native GLES3.2 on earlier dArkOS configuration. It does not establish current driver extensions, SH3 runtime compatibility, physical RAM fit, or SH3 frame rate. Original SH3 movie codec/container remains unidentified. Thread/audio races, compressed-texture fallbacks, later campaign recompiler faults, and thermal behavior remain empirical risks. Numeric tolerance for rare transition stalls remains open before final performance sign-off.
+Historical Delver evidence recorded owner's Mali-G31 native GLES3.2 on earlier dArkOS configuration. It does not establish current driver extensions, SH3 runtime compatibility, physical RAM fit, or SH3 frame rate. Original SH3 movie codec/container remains unidentified. Thread/audio races, compressed-texture fallbacks, later campaign recompiler faults, and thermal behavior remain empirical risks. Apply owner performance clarification above to loading pauses and cutscene-only dips; report gameplay frame tails and dip duration separately.
 
 Current port folder name, exact build image/sysroot, decoder integration, optional extension fallbacks, and any media conversion are not silently settled by this spec. First packaging/device task documents folder consistently with `R36S_PORT` before deployment. Research commands are inputs to saved scripts, not authorization for direct remote shell execution. New build/device guides are created when first needed under project workflow.
 

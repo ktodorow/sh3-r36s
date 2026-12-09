@@ -107,6 +107,14 @@ class ReleaseInstallTests(unittest.TestCase):
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(value)
+            protected = {name: ((root / name).stat().st_ino,
+                                (root / name).stat().st_mtime_ns,
+                                (root / name).stat().st_ctime_ns)
+                         for name in keep if not name.startswith('runs/')}
+            diagnostic = b'#!/bin/bash\n# SH3 project game menu; test entry\n'
+            (root.parent / 'Silent Hill 3 Game.sh').write_bytes(diagnostic)
+            foreign = b'#!/bin/bash\n# User-owned performance entry\n'
+            (root.parent / 'Silent Hill 3 Performance.sh').write_bytes(foreign)
             archive = Path(temporary) / 'release.zip'
             binary = bytearray(20)
             binary[:6] = b'\x7fELF\x02\x01'
@@ -122,9 +130,22 @@ class ReleaseInstallTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             for name, value in keep.items():
                 self.assertEqual((root / name).read_bytes(), value, name)
+            for name, identity in protected.items():
+                current = (root / name).stat()
+                self.assertEqual((current.st_ino, current.st_mtime_ns, current.st_ctime_ns), identity, name)
+            preservation = json.loads((root / 'runs/release-test/release-preservation.json').read_text())
+            self.assertTrue(preservation['unchanged'])
+            self.assertEqual(set(preservation['before']), set(protected))
+            self.assertEqual(preservation['before'], preservation['after'])
+            self.assertEqual(preservation['before']['gamedata/sh3.exe']['sha256'],
+                             hashlib.sha256(b'owner executable').hexdigest())
             self.assertEqual((root / 'runtime/sh3').read_bytes(), binary)
             self.assertTrue((root / 'runtime/sh3').stat().st_mode & 0o111)
             self.assertTrue((root.parent / 'Silent Hill 3.sh').is_file())
+            self.assertFalse((root.parent / 'Silent Hill 3 Game.sh').exists())
+            self.assertEqual((root / 'runs/release-test/previous-release/Silent Hill 3 Game.sh').read_bytes(),
+                             diagnostic)
+            self.assertEqual((root.parent / 'Silent Hill 3 Performance.sh').read_bytes(), foreign)
 
 
 if __name__ == '__main__':

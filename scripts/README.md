@@ -10,9 +10,9 @@ runtime diagnostics exercise native memory, threads, signals and timers without
 rendering. Game entry uses separate `sh3-r36s-game.service`, stops
 `emulationstation.service` while game runs, then restores it. Diagnostics leave
 frontend running. No runtime mounts, package installs or firmware changes.
-Personal play selects advertised CPU/GPU/DMC performance governors at unchanged
-stock limits, then restores prior policy on exit. Research entries retain their
-documented defaults.
+Personal play retains user CPU/GPU/DMC governors and clock limits, with no speed
+requirements or automatic tuning. Research governor changes require explicit
+opt-in through the diagnostic workflow below.
 
 ## Install existing player release and smoke-test
 
@@ -27,8 +27,22 @@ python3 scripts/host/r36s.py release --release-package dist/release/sh3-r36s-30f
 through private staging, then moves them into an empty target `gamedata/`.
 Existing game data causes refusal; omit the flag for updates. Release files are
 validated before installation, and replaced files are backed up in the new run.
-`--virtual-target` removes handheld-only governor selection from the installed
-menu and adds a wrapper in the frontend's configured Ports directory when storage
+Physical R36S update (after selecting its private profile and reviewing inventory):
+
+```sh
+python3 scripts/host/r36s.py release --release-package dist/release/sh3-r36s-30fps.zip --reviewed-helpers r36s-dumps/sh3/<physical-inventory>
+```
+
+`device/release-preservation.json` records EXE SHA-256 and before/after file
+identity, size and timestamps for installed EXE/data and persistent state. Install
+fails if these change. Asset contents are not read for this metadata check;
+unchanged inodes/timestamps verify files were not replaced during deployment.
+Only the small EXE is also content-hashed. Smoke uses isolated state afterward.
+Successful updates archive and remove project-owned Game/Performance diagnostic
+menu entries from Ports root, retaining copies under run's `previous-release/`.
+Foreign entries and symlinks remain. Existing saves, caches and evidence remain.
+`--virtual-target` removes governor selection from older player menus and adds a
+wrapper in the frontend's configured Ports directory when storage
 paths differ; use it only for the confirmed ARM64 VM. Software rendering in a VM cannot
 establish physical R36S graphics or performance acceptance.
 
@@ -587,16 +601,59 @@ GPU headroom or explain active rendering. Failed/partial samples stay explicit.
 
 ## Unattended performance routes
 
+`startup-profile-320` replays the release smoke's fresh-game inputs for120 seconds
+with completion/CPU frame reports and actual internal-size observations, without
+screenshots or GPU queries. Run through saved `game --scene startup-profile-320`
+with reviewed inventory and explicit immutable runtime package; omit seed.
+Keep loading, opening cutscenes and live gameplay windows separate. Backbuffer
+size is output/display mode and does not establish internal3D rendering size.
+
+`startup-clean-320` keeps same fresh-game inputs, options/cache support and120s
+duration with frame/CPU profiler disabled. Use existing PEEK frame/wall timestamps
+for coarse cadence contrast only; this mode cannot establish per-frame tails.
+No screenshots, GPU queries or traces are enabled in either startup plan.
+
+`performance-route-640`, `performance-route-320` and `sustained-route-320` also
+record loaded Blood, Noise, Display and renderer Noise settings alongside live
+player/room observations. Verify minimum preset reached game before comparing
+acceptance windows; input file alone does not establish loaded preferences.
+
+`performance-clean-320` replays the same180s checkpoint movement/combat keys with
+frame/CPU profiler disabled. Use it to check retained gameplay cadence without
+profiling; PEEK timestamps support coarse60-frame intervals, not frame tails.
+
+`sustained-clean-320` keeps same990s repeated movement/attack inputs and checkpoint
+as `sustained-route-320`, with frame/CPU profiler disabled. Use for sustained
+observer comparison and audio-recovery logs; no per-frame tails or listening
+acceptance can be inferred from this plan.
+
+Append `--scene-cache <collected-session>` for matched warm-cache fresh replay.
+Only `sh3-progs.bin` and `sh3-gl-cache.bin` are copied into isolated session;
+no checkpoint, preferences or player state imported. Requires both bounded cache
+files and unseeded fresh scene. Source hashes and preservation recorded in
+`scene-identity.json`. Omit flag for cold application caches; firmware/OS caches
+are not purged. Native cache still checks driver and shader compatibility.
+
+Optional `--scene-options <game-created-data.sys>` selects known options for same
+fresh replay without importing save slots. Bounded file copied only into isolated
+session, hashed as `options_sha256`, source preserved. Useful for comparing fresh
+defaults with independently UI-verified Noise Off preset. Combine with cache flag
+to hold warm-up state fixed; no byte patches or owner-state changes required.
+
 For controlled power-policy diagnostics, append
-`--performance-governors cpu,gpu,dmc` to seeded scene command. Individual domains
+`--performance-governors cpu,gpu,dmc` to isolated scene command. Individual domains
 (`cpu`, `gpu`, `dmc` or comma-separated subset) support causal comparisons. This
-option requires isolated seeded game scene; ordinary player state is untouched.
+option requires isolated game scene; fresh startup and checkpoint replays supported.
+Ordinary player state is untouched.
 Only advertised `performance` governors are selected, after every selected domain
-passes current-cap/available-frequency checks against observed R36S maxima
-1512MHz CPU,520MHz GPU,786MHz DMC. No numeric limit, OPP, voltage, permissions,
-thermal control or persistent firmware setting changes. Governors affect device
-while game runs. Public play entry also requests `cpu,gpu,dmc`; unsupported
-tuning falls back to firmware policies, with possible lower performance.
+supports the requested change. No fixed CPU/GPU/DMC clock ceilings, frequency-table
+requirements or CPU hardware-maximum check apply. Existing min/max values are
+snapshotted only to detect external changes during apply/recovery, including zero
+devfreq bounds. No numeric limit, OPP, voltage, permissions, thermal control or
+persistent firmware setting changes. Governors affect device while diagnostic
+game runs. Public play entry always retains user policies, including when
+`SH3_DIAGNOSTICS=1` enables recording; an inherited research tuning request is
+cleared. Explicit tuning still falls back to firmware policies if unsupported.
 
 Port-owned locked journal records run/boot identity, exact prior governors and
 unchanged limits before each write. Readback failure rolls back partial changes;
@@ -613,7 +670,7 @@ frequencies/governors throughout; governor name alone does not prove full clocks
 Do not treat fallback runs as successful selected-policy measurements: inspect
 power reports and `service/governor-error.txt`. Safe fallback emits PortMaster
 warning when helper exists and retains timestamp/reason in
-`sh3/last-governor-warning.txt`, including quiet play with diagnostics disabled.
+`sh3/last-governor-warning.txt`, including explicit tuning with recording disabled.
 This file records latest tuning failure and can remain after later successful play.
 
 ```sh

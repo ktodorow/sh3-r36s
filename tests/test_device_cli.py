@@ -170,6 +170,7 @@ sys.exit(subprocess.run(args, input=sys.stdin.buffer.read()).returncode)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         run = next((self.root / 'r36s-dumps/sh3').iterdir())
         report = json.loads((run / 'play.stdout.txt').read_text())
+        self.assertEqual(report['port_root'], str(device.resolve()))
         self.assertNotIn('files', next(p for p in report['entries'] if p['path'] == 'runs'),
                          'inspection must list run directory without walking prior diagnostic trees')
         self.assertIn('state/savedata/data.001', report['saves'])
@@ -629,6 +630,15 @@ sys.exit(1)
         status = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/status.json')).read_text())
         self.assertEqual(status['performance_governors'], 'cpu,gpu,dmc')
 
+    def test_governor_diagnostic_supports_isolated_fresh_startup_replay(self):
+        result = self.run_workflow('--scene', 'startup-profile-320',
+                                   '--performance-governors', 'cpu,gpu,dmc')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        self.assertEqual(deployed['performance-governors'], hashlib.sha256(b'cpu,gpu,dmc\n').hexdigest())
+        self.assertFalse(any(name.startswith('scene-seed/') for name in deployed))
+        self.assertNotIn('persistent-state', deployed)
+
     def test_explicit_retained_runtime_package_deploys_exact_candidate(self):
         package = self.root / 'retained-runtime'
         shutil.copytree(self.root / 'dist/runtime', package)
@@ -745,6 +755,78 @@ sys.exit(1)
                 self.assertEqual(json.loads((run / 'status.json').read_text())['collection'], 3)
                 self.assertFalse((run / 'device').exists())
 
+    def test_fresh_startup_profile_replays_release_smoke_without_capture(self):
+        result = self.run_workflow('--scene', 'startup-profile-320')
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        plan = identity['plan']
+        self.assertIs(plan['seed'], False)
+        self.assertEqual(plan['seconds'], 120)
+        self.assertEqual(plan['fps_limit'], 30)
+        self.assertEqual(plan['internal_resolution'], '320x240')
+        self.assertEqual(plan['capture_every'], 0)
+        self.assertIs(plan['profile'], True)
+        self.assertIs(plan['gpu_profile'], False)
+        self.assertEqual(plan['keys'],
+                         '3:Return+0.4,8:Return+0.4,14:Return+0.4,20:Return+0.4,26:Return+0.4,32:Return+0.4,45:W+3,50:E+1')
+        for address in ('72D2C0', '8984E0', '8984E8', '898660', '72BFD0', '72BFD4'):
+            self.assertIn(address, plan['peek'])
+        self.assertEqual(identity['seed_sha256'], {})
+        self.assertTrue(identity['source_preserved'])
+        self.assertTrue((self.root / 'connection-attempts.txt').is_file())
+        self.assertIn('scripts/scenes.json', json.loads((self.root / 'deployed.json').read_text()))
+
+    def test_fresh_startup_clean_replay_disables_profiler_with_same_inputs_and_state(self):
+        result = self.run_workflow('--scene', 'startup-clean-320',
+                                   '--scene-cache', str(self.source),
+                                   '--scene-options', str(self.source / 'savedata/data.sys'))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        plan = identity['plan']
+        self.assertIs(plan['seed'], False)
+        self.assertIs(plan['profile'], False)
+        self.assertIs(plan['gpu_profile'], False)
+        self.assertEqual((plan['seconds'], plan['fps_limit'], plan['capture_every']), (120, 30, 0))
+        self.assertEqual(plan['internal_resolution'], '320x240')
+        self.assertEqual(plan['keys'],
+                         '3:Return+0.4,8:Return+0.4,14:Return+0.4,20:Return+0.4,26:Return+0.4,32:Return+0.4,45:W+3,50:E+1')
+        self.assertTrue(identity['source_preserved'])
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        self.assertIn('scene-cache/sh3-gl-cache.bin', deployed)
+        self.assertIn('scene-options/data.sys', deployed)
+        self.assertFalse(any(name.startswith('scene-seed/') for name in deployed))
+
+    def test_startup_options_replay_deploys_only_selected_options_without_progress(self):
+        options = self.source / 'savedata/data.sys'
+        result = self.run_workflow('--scene', 'startup-profile-320', '--scene-options', str(options))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        digest = hashlib.sha256(self.contents['savedata/data.sys']).hexdigest()
+        self.assertEqual(deployed['scene-options/data.sys'], digest)
+        self.assertFalse(any(name.startswith('scene-seed/') for name in deployed))
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        self.assertEqual(identity['options_sha256'], digest)
+        self.assertEqual(identity['seed_sha256'], {})
+        self.assertTrue(identity['source_preserved'])
+
+    def test_startup_cache_replay_deploys_only_caches_and_records_source_identity(self):
+        result = self.run_workflow('--scene', 'startup-profile-320',
+                                   '--scene-cache', str(self.source))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        self.assertEqual({name: digest for name, digest in deployed.items()
+                          if name.startswith('scene-cache/')},
+                         {'scene-cache/' + name: hashlib.sha256(self.contents[name]).hexdigest()
+                          for name in ('sh3-progs.bin', 'sh3-gl-cache.bin')})
+        self.assertFalse(any(name.startswith('scene-seed/') for name in deployed))
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        self.assertEqual(identity['seed_sha256'], {})
+        self.assertEqual(identity['cache_sha256'],
+                         {name: hashlib.sha256(self.contents[name]).hexdigest()
+                          for name in ('sh3-progs.bin', 'sh3-gl-cache.bin')})
+        self.assertTrue(identity['source_preserved'])
+        self.assertEqual((self.source / 'savedata/data.001').read_bytes(), self.contents['savedata/data.001'])
+
     def test_gpu_diagnostic_scenes_deploy_matched_full_resolution_without_capture(self):
         for scene, enabled in [('profile-gpu-off-640', False), ('profile-gpu-on-640', True)]:
             with self.subTest(scene=scene):
@@ -805,6 +887,52 @@ sys.exit(1)
             identity = json.loads(sorted((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json'))[-1].read_text())
             for address in ('70E66CC', '70E66B0', '72D274', 'BCC1B8'):
                 self.assertIn(address, identity['plan']['peek'])
+
+    def test_acceptance_routes_observe_loaded_minimum_options_with_live_player(self):
+        for scene in ('performance-route-640', 'performance-route-320', 'sustained-route-320'):
+            result = self.run_workflow('--scene', scene, '--seed-session', str(self.source))
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            identity = json.loads(sorted((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json'))[-1].read_text())
+            for address in ('70E66C8', '70E66CC', '70E66B0', '72D274', '72D2C0', '898660'):
+                self.assertIn(address, identity['plan']['peek'])
+            self.assertTrue(identity['source_preserved'])
+
+    def test_gameplay_clean_route_runs_checkpoint_actions_without_frame_profiler(self):
+        result = self.run_workflow('--scene', 'performance-clean-320',
+                                   '--seed-session', str(self.source))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        plan = identity['plan']
+        self.assertIs(plan['seed'], True)
+        self.assertIs(plan['profile'], False)
+        self.assertIs(plan['gpu_profile'], False)
+        self.assertEqual((plan['seconds'], plan['fps_limit'], plan['capture_every']), (180, 30, 0))
+        self.assertEqual(plan['internal_resolution'], '320x240')
+        for action in (':S+', ':W+', ':A+', ':D+', ':B+', ':Space+'):
+            self.assertIn(action, plan['keys'])
+        for address in ('72D2C0', '8984E0', '8984E8', '898660', '70E66C8', '72D274'):
+            self.assertIn(address, plan['peek'])
+        deployed = json.loads((self.root / 'deployed.json').read_text())
+        self.assertEqual(deployed['scene-seed/savedata/data.001'],
+                         hashlib.sha256(self.contents['savedata/data.001']).hexdigest())
+        self.assertTrue(identity['source_preserved'])
+
+    def test_unprofiled_soak_keeps_fifteen_minutes_of_observable_gameplay(self):
+        result = self.run_workflow('--scene', 'sustained-clean-320',
+                                   '--seed-session', str(self.source))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        identity = json.loads(next((self.root / 'r36s-dumps/sh3').glob('*/scene-identity.json')).read_text())
+        plan = identity['plan']
+        self.assertEqual((plan['seconds'], plan['fps_limit'], plan['capture_every']), (990, 30, 0))
+        self.assertIs(plan['profile'], False)
+        self.assertIs(plan['gpu_profile'], False)
+        self.assertEqual(plan['internal_resolution'], '320x240')
+        for start in range(50, 951, 30):
+            self.assertIn(f'{start}:S+6', plan['keys'])
+            self.assertIn(f'{start + 20}:Space+5', plan['keys'])
+        for address in ('72D2C0', '8984E0', '8984E8', '898660', '70E66C8', '72D274'):
+            self.assertIn(address, plan['peek'])
+        self.assertTrue(identity['source_preserved'])
 
     def test_uncapped_resolution_diagnostics_deploy_matched_static_workload(self):
         plans = []

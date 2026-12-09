@@ -129,6 +129,20 @@ main() {
             return 3
         fi
         printf 'state: %s\n' "$session"
+        if [ -n "${SH3_SCENE_OPTIONS:-}${SH3_SCENE_CACHE:-}" ]; then
+            if [ "${SH3_SESSION_ISOLATED:-0}" != 1 ] || [ -n "${SH3_SEED_SESSION:-}" ]; then
+                echo 'Options/cache replay requires an isolated fresh session.' >&2; return 3
+            fi
+        fi
+        if [ -n "${SH3_SCENE_OPTIONS:-}" ]; then
+            mkdir -p "$session/savedata" || return 3
+            cp -p "$SH3_SCENE_OPTIONS" "$session/savedata/data.sys" || return 3
+        fi
+        if [ -n "${SH3_SCENE_CACHE:-}" ]; then
+            for name in sh3-progs.bin sh3-gl-cache.bin; do
+                cp -p "$SH3_SCENE_CACHE/$name" "$session/$name" || return 3
+            done
+        fi
         if [ -n "${SH3_SEED_SESSION:-}" ]; then
             for name in data.001 data.sys; do
                 [ -f "$SH3_SEED_SESSION/savedata/$name" ] || {

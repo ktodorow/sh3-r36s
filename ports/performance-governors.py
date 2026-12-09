@@ -59,11 +59,11 @@ def begin(port, run, domains, sysfs, journal):
     for domain in selected:
         if domain == 'cpu':
             directories = sorted((sysfs / 'devices/system/cpu/cpufreq').glob('policy*'))
-            prefix, ceiling = 'scaling_', 1512000
+            prefix = 'scaling_'
         else:
             directories = [p for p in (sysfs / 'class/devfreq').glob('*')
                            if ('gpu' in p.name if domain == 'gpu' else p.name == 'dmc')]
-            prefix, ceiling = '', 520000000 if domain == 'gpu' else 786000000
+            prefix = ''
         if not directories:
             raise ValueError('missing advertised domain: ' + domain)
         for directory in directories:
@@ -73,16 +73,11 @@ def begin(port, run, domains, sysfs, journal):
             original = governor.read_text().strip()
             if 'performance' not in available or original not in available:
                 raise ValueError('unsupported governor: ' + str(directory))
+            # Snapshot device limits for conflict detection; firmware owns speeds.
             limits = {str(directory / (prefix + name)): (directory / (prefix + name)).read_text().strip()
                       for name in ('min_freq', 'max_freq')}
-            frequencies = [int(v) for v in (directory / (prefix + 'available_frequencies')).read_text().split()]
-            minimum, maximum = (int(v) for v in limits.values())
-            if not frequencies or not 0 < minimum <= maximum <= max(frequencies) <= ceiling:
-                raise ValueError('unverified frequency limits: ' + str(directory))
-            if domain == 'cpu' and int((directory / 'cpuinfo_max_freq').read_text()) > ceiling:
-                raise ValueError('unverified CPU hardware maximum')
             entries.append({'domain': domain, 'governor': str(governor), 'original': original,
-                            'limits': limits, 'available_frequencies': frequencies})
+                            'limits': limits})
     state = {'run': run, 'boot': Path('/proc/sys/kernel/random/boot_id').read_text().strip(),
              'changed': []}
     # Validate all domains first, journal before each possible write for crash recovery.
