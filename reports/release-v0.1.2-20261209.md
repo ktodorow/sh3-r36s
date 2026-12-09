@@ -98,7 +98,7 @@ recommendation, not an automatic overwrite.
 
 ## Publication verification
 
-Published preview and both assets verified on GitHub. `dev` and release tag
+Published preview and both assets verified on GitHub. Packaged source and release tag
 resolve to `122eee0b4473a25cc4a0e8ad1f90081f941cef65`; research implementation/report
 commit [47594ad](https://github.com/ktodorow/sh3-r36s/commit/47594adc9608a9aef45b78679877ea2d915e5be3)
 pushed and verified. Downloaded published ZIP and checksum exactly match local
@@ -110,3 +110,7 @@ Issues [13](https://github.com/ktodorow/sh3-r36s/issues/13) and
 [14](https://github.com/ktodorow/sh3-r36s/issues/14) verified OPEN. No issue closure
 performed. Local publication audit: `published-release.json`,
 `published-verification.json`, `download/` under ignored release evidence folder.
+
+Post-release owner request removes Launch troubleshooting section from repository
+README on both branches. README excluded from ZIP; this documentation cleanup
+does not change released assets or runtime.
