@@ -14,5 +14,6 @@ if [ "$SH3_DIAGNOSTICS" = 0 ]; then
     export SH3_QUIET=1
 fi
 export SH3_DIRECT_PLAY=1 SH3_FPS_LIMIT=30 SH3_INTERNAL_RESOLUTION=320x240
-export SH3_GL_BACKEND=gles SH3_SHOW=1 SH3_PERFORMANCE_GOVERNORS=cpu,gpu,dmc
+# Player sessions always retain device policy, including when diagnostics record.
+export SH3_GL_BACKEND=gles SH3_SHOW=1 SH3_PERFORMANCE_GOVERNORS=
 exec bash "$SH3_PORT_ROOT/preflight/ports/Silent Hill 3 Game.sh"
