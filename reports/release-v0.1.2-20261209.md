@@ -95,3 +95,18 @@ remain possible. Original FMVs still skipped. Full campaign, paired audiovisual
 checks and whole-port acceptance remain open. No issue closure requested or
 claimed. Normal update preserves owner options; minimum acceptance profile is
 recommendation, not an automatic overwrite.
+
+## Publication verification
+
+Published preview and both assets verified on GitHub. `dev` and release tag
+resolve to `122eee0b4473a25cc4a0e8ad1f90081f941cef65`; research implementation/report
+commit [47594ad](https://github.com/ktodorow/sh3-r36s/commit/47594adc9608a9aef45b78679877ea2d915e5be3)
+pushed and verified. Downloaded published ZIP and checksum exactly match local
+final package above. Downloaded archive has no README files and retains tested
+native hash. Published notes verified against prepared short text and explicitly
+state no game performance tweaks; minor launcher script and packaging fixes only.
+
+Issues [13](https://github.com/ktodorow/sh3-r36s/issues/13) and
+[14](https://github.com/ktodorow/sh3-r36s/issues/14) verified OPEN. No issue closure
+performed. Local publication audit: `published-release.json`,
+`published-verification.json`, `download/` under ignored release evidence folder.
