@@ -33,20 +33,6 @@ Keep `sh3/gamedata/` and `sh3/state/` when updating. Exit with **Select+Start** 
 
 Normal play uses your device's CPU, GPU and memory policies without selecting governors.
 
-## Launch troubleshooting
-
-If v0.1.1 returns to EmulationStation with
-`Governor diagnostic failed: unverified frequency limits`, upgrade to v0.1.2.
-Keep `sh3/gamedata/` and `sh3/state/` when extracting the update.
-
-For smoother gameplay, use **Noise Effect Off, Lens Flare Low, Shadow No and
-Blood Little** in game options. Tested park, hospital, mall and church routes
-averaged 29.8–30 FPS on physical R36S with these settings; results vary by scene
-and graphics preferences. Updating preserves your existing options.
-
-Occasional audio underruns remain under investigation. This release updates
-launcher behavior; native game binary is unchanged from v0.1.1.
-
 ## Controls
 
 Physical R36S labels: A right, B below, X above, Y left.
