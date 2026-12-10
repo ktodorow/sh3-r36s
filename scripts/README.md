@@ -277,6 +277,14 @@ Verified generation cache reuses only matching input/generator/image and matchin
 generated file hashes. Previous final packages remain under `dist/runtime-previous-*`.
 Debug symbols stay host-only; device receives stripped AArch64 binary.
 
+Native build uses pinned glibc 2.28 ARM64 sysroot with existing GCC12; firmware
+libc/SDL/GLES stay device-owned. Build rejects direct GLIBC requirements above
+2.28 before replacing final artifact or creating player ZIP; `abi.json` records
+actual requirement, `sysroot-packages.sha256` records SDK inputs. Clone glibc 2.30
+is compatibility target; target-specific SDL/graphics still need actual launch.
+Optional real build regression runs old 2.28 and builder loaders and verifies
+accidental newer-libc link fails without replacing previous artifact.
+
 `python3 scripts/host/r36s.py runtime --reviewed-helpers r36s-dumps/sh3/<inventory-run-id>`
 deploys that package into `/roms2/ports/sh3/runtime/`, checks complete ELF dependency
 closure, installs `/roms2/ports/Silent Hill 3 Runtime Diagnostics.sh`, invokes it

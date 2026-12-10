@@ -54,7 +54,9 @@ class BuildCliTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         for name in ["scripts/host/build.py", "scripts/host/r36s.py", "scripts/device/check-data.sh",
                      "scripts/build/check-data.sh", "scripts/build/import-bindings.py", "tools/pe2xbe.py",
-                     "scripts/required-data.txt", "scripts/build/Dockerfile", ".gitignore", "CMakeLists.txt"]:
+                     "scripts/required-data.txt", "scripts/build/Dockerfile",
+                     "scripts/build/check-abi.py",
+                     ".gitignore", "CMakeLists.txt"]:
             dest = self.root / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(REPO / name, dest)
@@ -112,6 +114,120 @@ class BuildCliTests(unittest.TestCase):
         run, = (self.root / ".port-cache/builds").iterdir()
         identity = json.loads((run / "build-inputs.json").read_text())
         self.assertIs(identity["diagnostic_shader_samples"], False)
+
+    @unittest.skipUnless(os.environ.get("SH3_REAL_BUILD_TESTS") == "1",
+                         "requires real Linux ARM64 Docker build")
+    def test_native_runs_with_legacy_and_builder_libc_after_cached_host_build(self):
+        source = self.root / "src/runtime/host.c"
+        source.parent.mkdir(parents=True)
+        source.write_text('''#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <pthread.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_opengl.h>
+#include <stdio.h>
+#include <sys/stat.h>
+#include <time.h>
+static void *worker(void *p) { return p; }
+int main(void) {
+    SDL_version version; SDL_VERSION(&version);
+    if (version.major != 2) return 2;
+    pthread_t thread; void *result; struct stat st; Dl_info info; timer_t timer;
+    if (pthread_create(&thread, NULL, worker, (void *)42) ||
+        pthread_join(thread, &result) || stat("/artifact/sh3", &st) ||
+        !dladdr((void *)puts, &info) ||
+        timer_create(CLOCK_MONOTONIC, NULL, &timer) || timer_delete(timer)) return 1;
+    printf("legacy runtime %ld\\n", (long)result);
+    return 0;
+}
+''')
+        (self.root / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.20)\nproject(abi_check C)\n'
+            'add_executable(sh3 src/runtime/host.c)\n'
+            'find_package(SDL2 REQUIRED)\n'
+            'target_link_libraries(sh3 PRIVATE SDL2::SDL2 pthread dl rt)\n')
+        shutil.copyfile(REPO / "scripts/build/native.sh", self.root / "scripts/build/native.sh")
+        generator = self.root / "tools/regen.sh"
+        generator.parent.mkdir(exist_ok=True)
+        generator.write_text('mkdir -p src/recomp/gen\nprintf "fixture\\n" > src/recomp/gen/input.txt\n')
+        (self.root / "scripts/build/shader-samples.py").write_text(
+            'from pathlib import Path\nimport sys\np = Path(sys.argv[2])\n'
+            'p.parent.mkdir(parents=True, exist_ok=True)\np.write_text("/* fixture */\\n")\n')
+        native = self.root / "scripts/build/native.sh"
+        production = native.read_text()
+        # Populate a real prior host-toolchain cache through the same public CLI.
+        native.write_text('''#!/bin/bash
+set -euo pipefail
+mkdir -p build/arm64 dist/runtime
+cmake -S . -B build/arm64 -G Ninja
+cmake --build build/arm64
+cp build/arm64/sh3 dist/runtime/sh3
+dpkg-query -W > build/arm64/packages.txt
+cc --version > build/arm64/compiler.txt
+getconf GNU_LIBC_VERSION > build/arm64/libc.txt
+python3 --version > build/arm64/python.txt
+''')
+        warm = subprocess.run(["python3", str(self.root / "scripts/host/build.py")],
+                              cwd=self.root, env={**self.env, "PATH": os.environ["PATH"]},
+                              capture_output=True, text=True, timeout=90)
+        self.assertEqual(warm.returncode, 0, warm.stdout + warm.stderr)
+        native.write_text(production)
+        built = subprocess.run(["python3", str(self.root / "scripts/host/build.py")],
+                               cwd=self.root, env={**self.env, "PATH": os.environ["PATH"]},
+                               capture_output=True, text=True, timeout=300)
+        failures = '\n'.join(p.read_text()[-6000:] for p in
+                             sorted((self.root / '.port-cache/builds').glob('*/*.txt'))
+                             if p.name.endswith(('stdout.txt', 'stderr.txt')))
+        self.assertEqual(built.returncode, 0, built.stderr + built.stdout + failures)
+        image = "sh3-r36s-build:" + hashlib.sha256(
+            (self.root / "scripts/build/Dockerfile").read_bytes()).hexdigest()[:16]
+        docker = ["docker", "run", "--rm", "--platform", "linux/arm64", "--network", "none",
+                  "--mount", f"type=bind,src={self.root / 'dist/runtime'},dst=/artifact,readonly", image]
+        versions = subprocess.check_output([*docker, "readelf", "--version-info", "/artifact/sh3"],
+                                           text=True)
+        import re
+        required = {tuple(map(int, v.split('.'))) for v in re.findall(r'GLIBC_(\d+\.\d+)', versions)}
+        self.assertTrue(required)
+        self.assertLessEqual(max(required), (2, 28), versions)
+        for loader in ([], ["/opt/sh3-sysroot/lib/ld-linux-aarch64.so.1", "--library-path",
+                            "/opt/sh3-sysroot/lib/aarch64-linux-gnu"]):
+            output = subprocess.check_output([*docker, *loader, "/artifact/sh3"], text=True)
+            self.assertEqual(output.strip(), "legacy runtime 42")
+
+    @unittest.skipUnless(os.environ.get("SH3_REAL_BUILD_TESTS") == "1",
+                         "requires real Linux ARM64 Docker build")
+    def test_build_rejects_new_libc_before_replacing_previous_artifact(self):
+        source = self.root / "src/runtime/host.c"
+        source.parent.mkdir(parents=True)
+        source.write_text('#include <stdio.h>\nint main(void) { puts("too new"); }\n')
+        # An accidental absolute host library bypasses the selected sysroot.
+        (self.root / "CMakeLists.txt").write_text(
+            'cmake_minimum_required(VERSION 3.20)\nproject(abi_escape C)\n'
+            'add_executable(sh3 src/runtime/host.c)\n'
+            'target_link_libraries(sh3 PRIVATE /usr/lib/aarch64-linux-gnu/libc.so.6)\n')
+        shutil.copyfile(REPO / "scripts/build/native.sh", self.root / "scripts/build/native.sh")
+        generator = self.root / "tools/regen.sh"
+        generator.parent.mkdir(exist_ok=True)
+        generator.write_text('mkdir -p src/recomp/gen\nprintf "fixture\\n" > src/recomp/gen/input.txt\n')
+        previous = self.root / "dist/runtime/sh3"
+        previous.parent.mkdir(parents=True)
+        previous.write_bytes(b"previous reviewed artifact")
+        for name in ["CREDITS.md", "third_party/xboxrecomp/LICENSE",
+                     "ports/Silent Hill 3 Play.sh", "ports/Silent Hill 3 Game.sh",
+                     "ports/Silent Hill 3.sh", "ports/game-session.sh",
+                     "ports/restore-frontend.sh", "ports/performance-governors.py"]:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / name, target)
+        built = subprocess.run(["python3", str(self.root / "scripts/host/build.py"), "--release"],
+                               cwd=self.root, env={**self.env, "PATH": os.environ["PATH"]},
+                               capture_output=True, text=True, timeout=90)
+        self.assertNotEqual(built.returncode, 0, "newer libc artifact was accepted")
+        run, = (self.root / ".port-cache/builds").iterdir()
+        self.assertIn("GLIBC_2.34 exceeds supported GLIBC_2.28",
+                      (run / "build.stderr.txt").read_text())
+        self.assertEqual(previous.read_bytes(), b"previous reviewed artifact")
+        self.assertFalse((self.root / "dist/release/sh3-r36s-30fps.zip").exists())
 
     @unittest.skipUnless(os.environ.get("SH3_REAL_BUILD_TESTS") == "1",
                          "requires real Linux ARM64 Docker build")

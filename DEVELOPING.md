@@ -55,14 +55,16 @@ To prepare the exact reusable Docker environment explicitly:
 
 ```sh
 docker build --platform linux/arm64 \
-  -t sh3-r36s-build:e6a3402e8f1b23bd \
+  -t sh3-r36s-build:e3e7f3f4a852c75f \
   -f scripts/build/Dockerfile scripts/build
 python3 scripts/host/build.py --release
 ```
 
 Image tag is first 16 hex digits of Dockerfile SHA-256; wrapper recalculates it
-if recipe changes. Base is pinned Debian bookworm (glibc 2.36), older than tested
-R36S glibc 2.41. Compiler uses Cortex-A35, `-fwrapv` and
+if recipe changes. Build tools use pinned Debian bookworm; native code links
+against a pinned ARM64 glibc 2.28 sysroot. Build rejects direct GLIBC requirements
+above 2.28 before packaging. SDK stays build-only; device libc, SDL and graphics
+libraries remain firmware-owned. Compiler uses Cortex-A35, `-fwrapv` and
 `-fno-strict-aliasing`; O2 is default. `--optimization O3` and `--lto` are
 comparison options, not the published play profile. `SH3_BUILD_JOBS` controls
 parallel compiler jobs (default 2).
@@ -84,7 +86,8 @@ Outputs:
   logs and artifact evidence. Keep local; inspect before sharing.
 
 ZIP includes single **Silent Hill 3** frontend launcher, native binary,
-profile marker, required lifecycle/control/data-check helpers and player docs.
+profile marker, required lifecycle/control/data-check helpers, credits and licenses.
+README files stay on GitHub and are excluded from ZIP.
 It excludes original game files, saved progress, private diagnostic samples,
 shader caches, debug symbols, reports, credentials and device deployment tools.
 The launcher reads firmware PortMaster helpers and keeps player state in

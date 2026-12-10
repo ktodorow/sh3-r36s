@@ -7,8 +7,11 @@ target recorded dArkOS glibc 2.41/kernel 4.4.189, Linux AArch64.
 
 Inspect existing Docker images/containers first; reuse compatible project image.
 All compilation and executable tests run with explicit `--platform linux/arm64`.
-Use lightweight Debian 12 slim (glibc 2.36, older than target 2.41), pinned image
-digest and dated Debian snapshot; record installed package versions and compiler.
+Use lightweight Debian 12 slim for build tools, pinned image digest and dated
+Debian snapshot; record installed package versions and compiler. Link against
+build-only Debian 10 ARM64 glibc 2.28 sysroot, not builder libc 2.36. Reported
+arkos4clone target has glibc 2.30; owner dArkOS target has 2.41. Keep firmware libc
+and graphics libraries unchanged. No promise covers every historic/future glibc.
 Keep Cortex-A35-compatible code, `-fwrapv`, `-fno-strict-aliasing`.
 No Switch targets, toolchains or packages. Existing PE-to-XBE step is recompiler
 analysis data only, never built or deployed as console executable.
@@ -27,6 +30,15 @@ Check private-artifact ignore coverage before creating these paths.
 
 Inspect ELF64/AArch64 machine, interpreter, DT_NEEDED and symbol versions. Resolve
 complete dependency closure on target, recording actual loaded files/hashes.
+`scripts/build/check-abi.py` rejects direct GLIBC requirements above 2.28 before
+promoting build output or producing player ZIP. `abi.json` records actual maximum.
+Sysroot packages come from Debian buster archive, SHA-256 pinned in Dockerfile;
+development symlinks are relocated inside SDK. Toolchain selects old startup
+objects explicitly. libc6/libc6-dev 2.28-10+deb10u1, Linux headers 4.19.249-2.
+SDK never ships in port. SDL headers/link library remain builder-provided;
+`--allow-shlib-undefined` permits their newer indirect dependencies at link time.
+Device SDL/EGL/GLES dependency closure still needs target validation. Do not treat
+native ABI gate as certification of arbitrary firmware libraries.
 Keep any required private libraries port-local; retain firmware SDL/EGL/GLES and
 graphics provider initially. Linking alone does not pass G2.
 
