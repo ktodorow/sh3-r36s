@@ -76,3 +76,16 @@ SDL/GLES, controls and alternate executable still need tester's own diagnostic
 run. No claim covers every historic/future glibc or firmware. Original FMVs still
 skipped; complete campaign and wider audiovisual/performance acceptance remain
 open. Short release notes preserve these preview limits. No issue closure.
+
+## Publication verification
+
+Published preview, tag and both assets verified on GitHub. Tag resolves to player
+source `6d28438aec61fe4e3621189b50287222df5fa9e7`; `dev` and `research` source
+commits pushed and verified remotely. Downloaded ZIP and `SHA256SUMS` exactly
+match local final package; all 14 members, native hash, empty game-data folder
+and release manifest checked again. No README or private diagnostics included.
+Published notes exactly match prepared short text.
+
+Issues #13, #14 and #19 verified OPEN; no issue closure performed. Local audit:
+`published-release.json`, `published-verification.json` and `download/` under
+release evidence folder. Private diagnostic source changes remain uncommitted.
