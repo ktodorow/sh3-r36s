@@ -25,4 +25,4 @@ set_source_files_properties(src/d3d8/launcher.c PROPERTIES COMPILE_DEFINITIONS
 
 # GL/GLES is loaded at run time through SDL (src/d3d8/gl.c).
 find_package(SDL2 REQUIRED)
-target_link_libraries(sh3 PRIVATE SDL2::SDL2 m pthread)
+target_link_libraries(sh3 PRIVATE SDL2::SDL2 m pthread ${CMAKE_DL_LIBS} rt)

@@ -8,7 +8,7 @@ Native port of the PC version of **Silent Hill 3** for R36S.
 
 ## Current release and features
 
-Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.2-r36s-30fps): **`sh3-r36s-30fps.zip`**.
+Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.3-r36s-30fps): **`sh3-r36s-30fps.zip`**.
 
 - **30 FPS cap**, **320×240 internal → 640×480 output**, 4:3.
 - Direct launch, R36S controls and button remapping.
@@ -16,6 +16,7 @@ Download [R36S 30 FPS preview](https://github.com/ktodorow/sh3-r36s/releases/tag
 - Automatic compatibility repair for PC EXE variants retaining original game layout; no EXE hash whitelist.
 - Corrected diagonal screen drift during low-resolution fades.
 - Preserves your device's CPU, GPU and memory clock settings; no required clock speeds.
+- Built against glibc 2.28 for compatibility with older firmware; clone-specific testing continues.
 
 **Preview limits:** original FMVs are skipped; stutters and frame drops can occur. Full campaign testing remains in progress.
 

@@ -190,7 +190,8 @@ def main():
         source_cache.write_text(json.dumps(snapshot_inputs, indent=2) + "\n")
         shutil.copy2(source_cache, evidence / source_cache.name)
     (evidence / "exit-status.txt").write_text(str(status) + "\n")
-    for name in ["packages.txt", "compiler.txt", "libc.txt", "python.txt", "generation.stdout.txt", "generation.stderr.txt"]:
+    for name in ["packages.txt", "compiler.txt", "libc.txt", "python.txt", "sysroot-packages.sha256",
+                 "generation.stdout.txt", "generation.stderr.txt"]:
         if (out / name).is_file():
             shutil.copy2(out / name, evidence / name)
     for name in ["generated.sha256", "generation-key.txt", "recomp/summary.json", "recomp.log", "disasm.log", "abi.log", "arm64/compile_commands.json"]:
@@ -203,6 +204,8 @@ def main():
         package = evidence / "artifacts/runtime"
         for name in ["build-inputs.json", "packages.txt", "compiler.txt", "libc.txt", "python.txt"]:
             shutil.copy2(evidence / name, package / name)
+        if (evidence / "sysroot-packages.sha256").is_file():
+            shutil.copy2(evidence / "sysroot-packages.sha256", package / "sysroot-packages.sha256")
         dest.parent.mkdir(exist_ok=True)
         if dest.exists():
             dest.rename(dest.with_name("runtime-previous-" + evidence.name))

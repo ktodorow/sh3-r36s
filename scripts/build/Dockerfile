@@ -10,4 +10,33 @@ RUN rm -f /etc/apt/sources.list.d/debian.sources && \
 RUN python3 -m venv /opt/sh3-python && \
     /opt/sh3-python/bin/pip install --no-cache-dir --only-binary=:all: capstone==5.0.6
 ENV SH3_PYTHON=/opt/sh3-python/bin/python3
+# Compile with current GCC, link against Debian 10's older ARM64 libc ABI.
+# Extract data only: never install these packages into the builder's host libc.
+RUN python3 - <<'PY'
+import hashlib, os, pathlib, subprocess, tempfile, urllib.request
+packages = [
+    ('pool/main/g/glibc/libc6_2.28-10+deb10u1_arm64.deb',
+     '09f5e92b1527cdc06b757499bb4d97ddf1b064fc3d163f978e5de18b131cd330'),
+    ('pool/main/g/glibc/libc6-dev_2.28-10+deb10u1_arm64.deb',
+     '04097716018288cef8b82339faa1a9847838b89f39574b5b169f4657da8bf269'),
+    ('pool/main/l/linux/linux-libc-dev_4.19.249-2_arm64.deb',
+     'e9a92d71d62655f673433c345a03fecaa4292f93c6572b28fd3d16dcfd1cc7f6'),
+]
+root = pathlib.Path('/opt/sh3-sysroot')
+root.mkdir()
+with tempfile.TemporaryDirectory() as temporary:
+    for name, expected in packages:
+        data = urllib.request.urlopen('https://archive.debian.org/debian/' + name).read()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise SystemExit('Sysroot package checksum mismatch: ' + name)
+        archive = pathlib.Path(temporary) / pathlib.Path(name).name
+        archive.write_bytes(data)
+        subprocess.run(['dpkg-deb', '--extract', str(archive), str(root)], check=True)
+# Debian development symlinks must stay inside this relocatable SDK.
+for path in root.rglob('*'):
+    if path.is_symlink() and (target := os.readlink(path)).startswith('/'):
+        path.unlink()
+        path.symlink_to(os.path.relpath(root / target.lstrip('/'), path.parent))
+(root / 'packages.sha256').write_text(''.join(f'{sha}  {name}\n' for name, sha in packages))
+PY
 WORKDIR /work
