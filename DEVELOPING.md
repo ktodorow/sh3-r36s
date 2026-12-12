@@ -7,9 +7,9 @@ reports, tests, experiments and device orchestration. Build and release from
 
 ## Prerequisites and private inputs
 
-Install Git, Python 3.10+ and Docker with Linux ARM64 support (native ARM64 or
-Docker Desktop emulation). All C compilation runs inside Docker. No console
-SDK/toolchain is needed.
+Install Git and Python 3.10+. Docker builds need Linux ARM64 support (native ARM64
+or Docker Desktop emulation); manual builds need Linux ARM64. No console SDK is
+needed. Run commands from repository root.
 
 ```sh
 git clone --branch dev https://github.com/ktodorow/sh3-r36s.git
@@ -38,7 +38,7 @@ names, without an EXE hash switch. It leaves already bound imports untouched.
 This supports compatible variants; changed game code/globals or encrypted
 embedded tables can still require separate compatibility work.
 
-## Build with Docker
+## Build with Docker (recommended)
 
 Recommended build command:
 
@@ -92,6 +92,27 @@ It excludes original game files, saved progress, private diagnostic samples,
 shader caches, debug symbols, reports, credentials and device deployment tools.
 The launcher reads firmware PortMaster helpers and keeps player state in
 `sh3/state/`. See [installation guide](README.md#install-and-run).
+
+## Build without Docker
+
+On Debian 12 ARM64 or equivalent Linux ARM64, using CMake 3.20+:
+
+```sh
+sudo apt install build-essential cmake ninja-build python3-venv libsdl2-dev pkg-config
+python3 -m venv .venv
+.venv/bin/pip install capstone==5.0.6
+export SH3_EXE='/absolute/path/to/your/PC installation/sh3.exe'
+sh tools/regen.sh
+.venv/bin/python3 scripts/build/import-bindings.py "$SH3_EXE" build/manual/generated/compiled_imports.h
+cmake -S . -B build/manual -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_C_FLAGS_RELWITHDEBINFO='-O2 -g -DNDEBUG' \
+  -DCMAKE_C_FLAGS=-mcpu=cortex-a35 -DSH3_GLES_SAMPLES=OFF
+cmake --build build/manual --parallel 2
+```
+
+Output: `build/manual/sh3`. Manual builds use installed system glibc; use Docker
+for older-firmware compatibility and release ZIP packaging. Manual steps are
+source-checked; this workflow has not been run end to end.
 
 ## Source map
 
