@@ -56,6 +56,14 @@ main() {
         echo 'PortMaster controls failed; data validation not attempted.' >&2
         exit 3
     fi
+    # Some firmware helpers return entire database; Linux limits each env string.
+    if [ "${#sdl_controllerconfig}" -gt 16384 ]; then
+        unset SDL_GAMECONTROLLERCONFIG
+        export SDL_GAMECONTROLLERCONFIG_FILE="$RUN_DIR/controller-mappings.txt"
+        printf '%s\n' "$sdl_controllerconfig" > "$SDL_GAMECONTROLLERCONFIG_FILE" || return 3
+    else
+        export SDL_GAMECONTROLLERCONFIG="${sdl_controllerconfig:-}"
+    fi
     if [ -n "${SH3_GOVERNOR_WARNING:-}" ] && declare -F pm_message >/dev/null; then
         pm_message "$SH3_GOVERNOR_WARNING" || true
     fi
@@ -64,7 +72,6 @@ main() {
             echo 'Native runtime missing; install Docker-built ARM64 diagnostics package.' >&2
             return 3
         fi
-        export SDL_GAMECONTROLLERCONFIG="${sdl_controllerconfig:-}"
         if declare -F pm_platform_helper >/dev/null; then
             pm_platform_helper "$PORT_ROOT/runtime/sh3"
         fi
@@ -191,7 +198,6 @@ main() {
         fi
         export SH3_DATA_DIR="$DATA_DIR"
         export SH3_OUTPUT_RESOLUTION=640x480
-        export SDL_GAMECONTROLLERCONFIG="${sdl_controllerconfig:-}"
         if declare -F pm_platform_helper >/dev/null; then
             pm_platform_helper "$PORT_ROOT/runtime/sh3"
         fi
