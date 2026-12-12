@@ -85,7 +85,19 @@ external scripts executed or temporary reference clones created.
 - Build input SHA-1: `d851669ef609b3164e3581aa8dcfbfaec866cb79`.
 - Local release evidence: `.port-cache/release-publish-20261212/` with saved
   packaging recipe, inputs, source hashes, tests and exact-archive smoke.
-- Publication pending; target tag `v0.1.4-r36s-30fps`, preview status retained.
+- Published [v0.1.4-r36s-30fps](https://github.com/ktodorow/sh3-r36s/releases/tag/v0.1.4-r36s-30fps); preview status retained.
 
 Issues #15 and #19 read with all comments (none); neither acceptance satisfied
 by this narrow compatibility release. No closure authorized or performed.
+
+## Publication verification
+
+Published tag resolves to player source `1c56f1e5e1a65d755b7828464f769edd7823f093`.
+Both source branches pushed and verified. GitHub ZIP and checksum downloaded;
+bytes match final local package exactly. Native hash, manifest source identity,
+all 14 members, CRC and empty game-data directory verified again. No README or
+diagnostic launcher included. Published notes match prepared 48-word text.
+
+Local audit: `published-release.json`, `published-verification.json` and
+`download/` under release evidence. Issues #15/#19 remain OPEN; no task closure
+or issue comment performed. Private diagnostic work preserved locally.
