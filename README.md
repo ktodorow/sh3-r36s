@@ -44,7 +44,7 @@ Remap in **Options → Button Config**.
 
 ## Development and branches
 
-Build your own port using your own supported PC `sh3.exe`: [Docker build guide](https://github.com/ktodorow/sh3-r36s/blob/dev/DEVELOPING.md).
+Build using Docker or directly on Linux ARM64: [build notes](https://github.com/ktodorow/sh3-r36s/blob/dev/DEVELOPING.md).
 
 - **[dev](https://github.com/ktodorow/sh3-r36s/tree/dev):** build and runtime files.
 - **[research](https://github.com/ktodorow/sh3-r36s/tree/research):** reports, research, tests and device tools.
