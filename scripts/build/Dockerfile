@@ -1,4 +1,5 @@
-FROM debian@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+# syntax=docker/dockerfile:1
+FROM debian@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS toolchain
 LABEL org.sh3-r36s.build="native-arm64"
 RUN rm -f /etc/apt/sources.list.d/debian.sources && \
     printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/20261111T000000Z/ bookworm main\n' > /etc/apt/sources.list && \
@@ -40,3 +41,39 @@ for path in root.rglob('*'):
 (root / 'packages.sha256').write_text(''.join(f'{sha}  {name}\n' for name, sha in packages))
 PY
 WORKDIR /work
+
+# Prepare empty writable mountpoints inside the allowlisted source snapshot.
+FROM toolchain AS source
+COPY . .
+RUN mkdir -p build dist src/recomp/gen
+
+# Owner executable is mounted read-only and never copied into build layers.
+FROM toolchain AS port-build
+ENV SH3_EXE=/owner/sh3.exe \
+    SH3_DIAGNOSTIC_SAMPLES=0 SH3_OPTIMIZATION=O2 SH3_LTO=0
+ARG SOURCE_COMMIT=local-build
+ARG SOURCE_DATE_EPOCH=946684800
+RUN --mount=type=bind,from=source,source=/work,target=/work \
+    --mount=type=bind,from=game,source=sh3.exe,target=/owner/sh3.exe \
+    --mount=type=tmpfs,target=/work/build \
+    --mount=type=tmpfs,target=/work/src/recomp/gen \
+    --mount=type=tmpfs,target=/work/dist <<'SH'
+set -eu
+export SH3_GENERATION_KEY=clean-release
+bash scripts/build/native.sh
+python3 - <<'PY'
+import hashlib, os, runpy, shutil
+from pathlib import Path
+build = runpy.run_path('scripts/host/build.py')
+build['package_release'](Path('dist/runtime'),
+                         hashlib.sha1(Path(os.environ['SH3_EXE']).read_bytes()).hexdigest(),
+                         os.environ['SOURCE_DATE_EPOCH'], os.environ['SOURCE_COMMIT'])
+shutil.copytree('dist/release', '/export')
+PY
+SH
+
+FROM scratch AS release
+COPY --from=port-build /export/ /
+
+# Preserve the existing reusable image workflow as default target.
+FROM toolchain AS development

@@ -117,6 +117,15 @@ Follow [GCC12 LTO requirements](https://gcc.gnu.org/onlinedocs/gcc-12.2.0/gcc/Op
 
 ## Public player packages
 
+One-command BuildKit release target is documented in
+[developer guide](../../DEVELOPING.md#build-with-docker-recommended). Use repository
+root context, explicit `--platform linux/arm64`, `--target release` and separate
+named `game` context. Only owner EXE mounts read-only; source snapshot stays
+read-only, with temporary mounts for build/generated code/artifacts. Local
+exporter writes ZIP and checksum only. Default Dockerfile target remains reusable
+development image for existing host scripts. Regression:
+`SH3_REAL_BUILD_TESTS=1 PYTHONPATH=tests python3 -m unittest test_docker_release`.
+
 Use `python3 scripts/host/build.py --release`. This disables embedding private
 game-derived diagnostic samples, validates original input using
 `scripts/build/check-data.sh`, and creates `dist/release/sh3-r36s-30fps.zip` plus

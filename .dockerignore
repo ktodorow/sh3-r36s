@@ -1,0 +1,40 @@
+# Only native build and allowlisted player-package sources enter Docker context.
+**
+!CMakeLists.txt
+!CREDITS.md
+!assets/
+!assets/splash.bmp
+!assets/logo.bmp
+!assets/font.bmp
+!src/
+!src/**
+!tools/
+!tools/*.py
+!tools/regen.sh
+!tools/observed_seeds.txt
+!third_party/
+!third_party/xboxrecomp/
+!third_party/xboxrecomp/**
+!scripts/
+!scripts/required-data.txt
+!scripts/build/
+!scripts/build/Dockerfile
+!scripts/build/native.sh
+!scripts/build/check-abi.py
+!scripts/build/import-bindings.py
+!scripts/build/check-data.sh
+!scripts/host/
+!scripts/host/build.py
+!ports/
+!ports/Silent Hill 3 Play.sh
+!ports/Silent Hill 3 Game.sh
+!ports/Silent Hill 3.sh
+!ports/game-session.sh
+!ports/restore-frontend.sh
+!ports/performance-governors.py
+src/recomp/gen/
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/.git/
+**/.cce/
