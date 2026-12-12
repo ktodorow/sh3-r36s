@@ -22,6 +22,13 @@ December 9 packaging update: owner requires README files omitted from player ZIP
 and release notes kept short. Preserve empty `sh3/gamedata/` directory; installation
 instructions remain on GitHub.
 
+December 12 release update: owner authorizes v0.1.4 with Knulli foreground launch,
+older-systemd compatibility and large controller-mapping handling. Player entry
+must keep diagnostics off by default and have no automatic gameplay deadline.
+Retain native binary, rendering, frame cap and device clocks. Keep release notes
+short; move feature/release detail out of player README into research reports.
+Publication authorized; broader implementation issue closure not requested.
+
 ## Executable compatibility update — 2026-12-07
 
 Owner requests player support for different PC `sh3.exe` variants without an EXE
@@ -50,6 +57,32 @@ launch, without hardcoded speed ceilings. Preserve numeric limits, ownership,
 rollback and restoration safeguards. Existing installed-launcher → session →
 frontend test boundary applies; fixtures verify policy preservation and cleanup,
 without establishing physical FPS, thermals or firmware compatibility.
+
+## KnulliUTM compatibility probe — 2026-12-12
+
+Owner requests latest-release test for H700 RG35XX Plus/2024/H/SP family using
+key-only KnulliUTM VM; original 32-bit RG35XX excluded. Inventory ABI, actual
+graphics libraries, PortMaster and frontend layout before deployment. Test exact
+public ZIP first, then isolate launcher blockers with unchanged native binary,
+320×240 internal / 640×480 output and existing device clock policy. Verify visible
+startup, keyboard-driven gameplay and normal frontend return. Preserve owner
+assets, saves and prior evidence. Normal play has no automatic close deadline.
+
+Saved host/device workflow gains separate explicit key-only VM profile and
+`/userdata/roms/ports/sh3/runs/<UTC-run-id>/` layout; host evidence retains usual
+`r36s-dumps/sh3/<UTC-run-id>/`. Existing launcher/session/frontend and host CLI
+test boundaries apply. Original Scarab userland supplies separate ABI and launch
+capability checks. Debian VM timing and graphics do not establish physical H700
+Mali, controls, audio or performance. Keep changes local pending owner review.
+
+Owner extends scope to dual-firmware launcher support: original Knulli Scarab
+must run visible, keyboard-controlled gameplay and produce measured VM gameplay
+FPS, rather than only resolving dependencies or running adapted Debian userland.
+Use firmware-owned foreground lifecycle where systemd-run is absent. Preserve
+R36S detached-service lifecycle, saves, native binary and rendering profile.
+Verify native exit and frontend return without an automatic player-session timer.
+Retain launcher-level lifecycle and host CLI test seams. Actual H700 hardware
+FPS, analog controls and Mali acceptance require separate physical evidence.
 
 ## Problem Statement
 

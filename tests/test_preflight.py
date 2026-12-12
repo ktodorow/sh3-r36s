@@ -40,6 +40,21 @@ class LauncherFixture(unittest.TestCase):
 
 
 class PreflightLauncherTests(LauncherFixture):
+    def test_large_portmaster_controller_database_reaches_native_without_environment_overflow(self):
+        mapping = '030000005e0400008e02000014010000,Fixture,a:b0,b:b1,platform:Linux,\n' * 3000
+        (self.pm / 'mappings.txt').write_text(mapping)
+        with (self.pm / 'control.txt').open('a') as control:
+            control.write('get_controls() { sdl_controllerconfig=$(< "$controlfolder/mappings.txt"); }\n')
+        runtime = self.port / 'runtime/sh3'
+        runtime.parent.mkdir()
+        runtime.write_text('#!/bin/sh\n'
+                           'test -z "${SDL_GAMECONTROLLERCONFIG:-}" || exit 8\n'
+                           'cat "$SDL_GAMECONTROLLERCONFIG_FILE"\n')
+        runtime.chmod(0o755)
+        result = self.launch(SH3_MODE='runtime-diagnostics')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(mapping.rstrip('\n'), result.stdout)
+
     def prepare_game(self, executable):
         (self.data / "sh3.exe").write_bytes(executable)
         for line in (REPO / "scripts/required-data.txt").read_text().splitlines():

@@ -58,6 +58,11 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent
 args = sys.argv[1:]
 (root / 'unit-request.json').write_text(json.dumps(args))
+if (root / 'legacy-systemd').exists():
+    for arg in args:
+        if arg.startswith('--property=Exec') and arg.split('=', 2)[2].startswith(('+', '!')):
+            print('Sorry, but +, ! and !! are currently not supported for transient services.', file=sys.stderr)
+            sys.exit(1)
 env = {}
 for arg in args:
     if arg.startswith('--setenv='):
@@ -120,6 +125,63 @@ exit 7
         request = json.loads((self.root / "unit-request.json").read_text())
         self.assertIn("--unit=sh3-r36s-game", request)
         self.assertTrue(any("ExecStopPost=" in arg for arg in request), "crash recovery required")
+        self.assertFalse(list(self.port.glob("runs/*/frontend-stopped")))
+
+    def test_non_systemd_frontend_waits_for_game_and_receives_native_failure(self):
+        # Original Knulli Scarab has no systemd-run. Its emulator launcher owns
+        # frontend suspension and waits for the port's foreground process.
+        (self.commands / 'systemd-run').unlink()
+        runtime = self.port / 'runtime/sh3'
+        runtime.write_text('#!/bin/sh\n'
+                           'printf "foreground game\\n"\n'
+                           'printf "retained progress" > savedata-progress\nexit 7\n')
+        result = self.launch_menu()
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assertIn('foreground game', result.stdout)
+        self.assertEqual(self.state.read_text(), 'active')
+        self.assertFalse(self.trace.exists())
+        self.assertEqual((self.port / 'state/savedata-progress').read_text(), 'retained progress')
+        self.assertEqual(self.save.read_bytes(), b'owner save remains unchanged')
+
+    def test_quiet_non_systemd_player_exit_preserves_state_and_removes_owned_temp(self):
+        (self.commands / 'systemd-run').unlink()
+        self.menu = self.root / 'Silent Hill 3 Play.sh'
+        shutil.copyfile(REPO / 'ports/Silent Hill 3 Play.sh', self.menu)
+        observed = self.root / 'control-dir.txt'
+        runtime = self.port / 'runtime/sh3'
+        runtime.write_text('#!/bin/sh\n'
+                           f'printf "%s" "$SH3_CONTROL_DIR" > "{observed}"\n'
+                           'printf "player progress" > retained-progress\n')
+        result = self.launch_menu()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout + result.stderr, '')
+        self.assertFalse(Path(observed.read_text()).exists())
+        self.assertFalse((self.port / 'runs').exists())
+        self.assertEqual((self.port / 'state/retained-progress').read_text(), 'player progress')
+        self.assertEqual(self.state.read_text(), 'active')
+
+    def test_detached_game_receives_frontend_display_and_audio_selection(self):
+        runtime = self.port / 'runtime/sh3'
+        runtime.write_text('#!/bin/sh\nprintf "display=%s video=%s audio=%s auth=%s\\n" '
+                           '"$DISPLAY" "$SDL_VIDEODRIVER" "$SDL_AUDIODRIVER" "$XAUTHORITY"\n')
+        with patch.dict(os.environ, {'DISPLAY': ':0', 'SDL_VIDEODRIVER': 'x11',
+                                    'SDL_AUDIODRIVER': 'alsa', 'XAUTHORITY': '/tmp/fixture-auth'}):
+            result = self.launch_menu()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        log = (self.port / 'runs/service-fixture/stdout.txt').read_text()
+        self.assertIn('display=:0 video=x11 audio=alsa auth=/tmp/fixture-auth', log)
+        self.assertEqual(self.state.read_text(), 'active')
+
+    def test_older_service_manager_starts_game_and_recovers_frontend_after_crash(self):
+        (self.root / "legacy-systemd").touch()
+        (self.root / "crash-service").touch()
+        runtime = self.port / "runtime/sh3"
+        runtime.write_text(runtime.read_text().replace("exit 7", "sleep 30"))
+        result = self.launch_menu()
+        self.assertEqual(result.returncode, 137, result.stdout + result.stderr)
+        self.assertEqual(self.trace.read_text().splitlines(), ["stop", "runtime", "start"])
+        self.assertEqual(self.state.read_text(), "active")
+        self.assertEqual(self.save.read_bytes(), b"owner save remains unchanged")
         self.assertFalse(list(self.port.glob("runs/*/frontend-stopped")))
 
     def power_fixture(self):

@@ -1,5 +1,80 @@
 # SH3 host/device workflow
 
+## KnulliUTM compatibility test
+
+Selected Knulli VM layout: `/userdata/roms/ports/sh3`, with evidence under
+`sh3/runs/<UTC-run-id>/`. This is a separate H700 RG35XX Plus/2024 compatibility
+test, not physical R36S acceptance. VM uses Debian ARM64, Xorg and llvmpipe;
+original Scarab userland is exercised separately through reviewed chroot helper.
+
+Preserve current active tuple in its saved profile, then privately copy
+`KNULLIUTM_HOST`, `KNULLIUTM_SSH_PORT`, `KNULLIUTM_SSH_KEY` into active `R36S_*`
+keys. Clear active password and set `R36S_TARGET=knulliutm`; retain other profiles.
+Read configured reference checkout's README, RESEARCH and connector first.
+Key path stays private. Runner requires key-only authentication, never another
+profile or implicit SSH identity. It reuses existing inventory and safe evidence
+extraction, with separate known-hosts file.
+
+```sh
+python3 scripts/host/knulli.py inventory
+```
+
+Saved host/device scripts own all access, stdout/stderr/status and collection
+attempts after failure. Inventory captures frontend/PortMaster helper source for
+review before launching. Host evidence stays under existing
+`r36s-dumps/sh3/<UTC-run-id>/` layout, labelled `knulliutm` in status.
+
+After reviewing captured helpers, install an exact ZIP, then launch it:
+
+```sh
+python3 scripts/host/knulli.py install --package <reviewed-player.zip> --reviewed-helpers r36s-dumps/sh3/<inventory> --upload-game-data
+python3 scripts/host/knulli.py launch --reviewed-helpers r36s-dumps/sh3/<inventory>
+python3 scripts/host/knulli.py input --key Return
+python3 scripts/host/knulli.py input --key w --hold-ms 2000
+python3 scripts/host/knulli.py observe
+python3 scripts/host/knulli.py scarab
+```
+
+Omit upload flag after first install. Existing owner data/state remain intact;
+installed files use existing release validation and per-run backups. Launch uses
+isolated state and actual installed menu entry, with frontend X11/audio selection.
+It has no automatic close deadline. `input` accepts listed keyboard keys only;
+each press and screenshot uses a separate run. `observe` collects game/service
+logs, allowlisted display environment, loaded libraries and screenshot. `scarab`
+checks original firmware dependencies, service commands, SDL/GLES and audio setup.
+`stop` explicitly stops owned game service for failed-run recovery; it does not
+prove normal quit. Native player-menu quit remains required for clean return.
+Do not invoke password-only `r36s.py` against this active key-only profile.
+
+Original Scarab's SDL has no X11 driver. VM-only graphics bundle uses builder's
+SDL/Mesa and dependencies, excludes glibc, and never enters handheld player ZIP.
+Build bundle in reused Linux ARM64 Docker environment:
+
+```sh
+docker run --rm --platform linux/arm64 --network none --mount type=bind,src="$PWD",dst=/repo --workdir /repo sh3-r36s-build:e3e7f3f4a852c75f python3 scripts/build/knulli-vm-graphics.py .port-cache/knulli-compatibility/vm-graphics.tar.gz
+python3 scripts/host/knulli.py launch --original-scarab --vm-graphics .port-cache/knulli-compatibility/vm-graphics.tar.gz --reviewed-helpers r36s-dumps/sh3/<inventory>
+```
+
+Saved VM harness stops/restores Debian frontend outside chroot; installed player
+entry runs inside original Scarab without systemd. Only this test session uses
+private graphics path and virtual HDA ALSA configuration. Diagnostics use isolated
+state, frame timing CSV and no automatic quit timer. `observe` also records native
+root's OS, executable hash, loaded providers and ALSA playback state. Scarab runs
+as root; collection copies owned evidence with readable host ownership without
+changing original saves. Quit through game menu for normal-return evidence.
+
+Product launcher uses foreground PortMaster lifecycle when `systemd-run` is
+absent. Knulli emulator launcher owns frontend suspension/return. R36S retains
+separate systemd service. Neither path requires clock changes or fixed speeds.
+VM kernel and X11 software graphics differ from physical Knulli's Mali stack;
+VM results cannot establish physical H700 controls, audio or FPS acceptance.
+[December 12 results and exact run IDs](../reports/knulli-vm-compatibility-20261212.md):
+public ZIP fails; local mapping/display fixes pass VM gameplay and actual Ports
+launch/normal return. [Original-Scarab gameplay and FPS follow-up](../reports/knulli-scarab-gameplay-20261212.md)
+passes with local non-systemd launcher; retained sample averages 29.89 FPS.
+
+## R36S target layout
+
 Selected personal-port folder: `/roms2/ports/sh3`, from local `R36S_PORT=sh3`.
 Personal play menu: `/roms2/ports/Silent Hill 3.sh`, shown as **Silent Hill 3**.
 Play preparation below removes old diagnostic entries. Research deployments can
